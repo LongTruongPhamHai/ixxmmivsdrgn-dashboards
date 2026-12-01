@@ -42,5 +42,10 @@ NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_<key>
 Áp migration trong `supabase/migrations/` theo thứ tự (SQL Editor của Supabase hoặc `supabase db push`).
 
 - `20261201000000_drop_legacy.sql` **xoá các bảng cũ** của Long Dashboards. Export dữ liệu trước nếu cần.
+- `20261201000100_notebook_schema.sql` tạo `tasks`, `daily_logs`, `log_entries`, RLS, trigger và các RPC `get_today`, `get_day`, `add_entry`, `save_review`.
+
+Kiểm tra sau khi áp: chạy `supabase/tests/notebook_schema_test.sql` trong SQL Editor. Script tự `rollback`, không để lại dữ liệu, và dừng ở assert đầu tiên sai.
+
+Web và app không gọi bảng trực tiếp mà qua các hàm trong `packages/shared/src/api.ts` (`getToday`, `addTask`, `addEntry`, `saveReview`…).
 
 Chỉ có một tài khoản: tạo user trong Supabase Dashboard → Authentication, rồi tắt đăng ký mới.
