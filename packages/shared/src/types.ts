@@ -1,0 +1,55 @@
+import type { DateString } from "./date";
+
+// Kiểu dữ liệu khớp với bảng Supabase. Phase 1 sẽ chốt lại cùng migration.
+
+export type TaskStatus = "todo" | "doing" | "done" | "dropped";
+export type TaskPriority = "low" | "normal" | "high";
+
+export interface Task {
+  id: string;
+  user_id: string;
+  title: string;
+  notes: string | null;
+  status: TaskStatus;
+  priority: TaskPriority;
+  planned_for: DateString;
+  original_date: DateString;
+  carry_count: number;
+  completed_at: string | null;
+  sort_order: number;
+  created_at: string;
+  updated_at: string;
+  deleted_at: string | null;
+}
+
+export interface DailyLog {
+  id: string;
+  user_id: string;
+  date: DateString;
+  wins: string | null;
+  blockers: string | null;
+  lessons: string | null;
+  tomorrow: string | null;
+  energy: 1 | 2 | 3 | 4 | 5 | null;
+  rolled_over_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface LogEntry {
+  id: string;
+  log_id: string;
+  user_id: string;
+  logged_at: string;
+  text: string;
+  created_at: string;
+  deleted_at: string | null;
+}
+
+/** Kết quả của RPC get_today() / get_day(date). */
+export interface DayView {
+  date: DateString;
+  log: DailyLog | null;
+  tasks: Task[];
+  entries: LogEntry[];
+}

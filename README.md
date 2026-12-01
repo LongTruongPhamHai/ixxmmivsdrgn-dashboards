@@ -1,75 +1,46 @@
-# Long Dashboards
+# Notebook
 
-Long Dashboards là một web app quản lý cá nhân được xây dựng bằng Next.js và Supabase. Ứng dụng tập trung vào các nhu cầu hằng ngày như task, goal, note, schedule, category và tag, với mục tiêu giữ giao diện gọn, rõ và dễ dùng trên cả desktop lẫn mobile.
+Sổ ghi log hằng ngày cho một người dùng: task hôm nay (task chưa xong tự dời sang ngày mới), log theo giờ và review cuối ngày. Có bản web (Next.js) và app Android (Expo, cài bằng APK), dùng chung backend Supabase.
 
-## Tính năng chính
+Kế hoạch và các quyết định đã chốt: [docs/notebook-plan.md](docs/notebook-plan.md).
 
-- Dashboard tổng quan với task quá hạn, task hôm nay và lịch trong ngày.
-- Quản lý tasks, goals, notes, schedules, categories và tags qua các route riêng.
-- Xác thực người dùng bằng Supabase Auth thông qua `AuthProvider`.
-- UI đang được xây theo hướng tối giản, hiện đại và ưu tiên tốc độ đọc.
+## Cấu trúc
 
-## Công nghệ sử dụng
-
-- Next.js App Router
-- React 19
-- JavaScript, không dùng TypeScript
-- Tailwind CSS
-- Supabase
-- shadcn/ui
-- lucide-react
-
-## Cấu trúc chính
-
-- `src/app/page.js`: Dashboard
-- `src/app/login/page.js`: Đăng nhập
-- `src/app/tasks/page.js`: Tasks
-- `src/app/goals/page.js`: Goals
-- `src/app/notes/page.js`: Notes
-- `src/app/schedules/page.js`: Schedules
-- `src/app/categories/page.js`: Categories
-- `src/app/tags/page.js`: Tags
-- `src/app/layout.js`: Root layout, bọc `AuthProvider`
-- `src/components/layout-wrapper.js`: Wrapper layout dùng chung
-- `src/lib/supabase.js`: Khởi tạo Supabase client
-- `src/lib/auth-context.js`: Auth context
-
-## Yêu cầu môi trường
-
-Node.js 18+ và một dự án Supabase đã cấu hình sẵn.
-
-Biến môi trường thường dùng:
-
-```env
-NEXT_PUBLIC_SUPABASE_URL=your-supabase-url
-NEXT_PUBLIC_SUPABASE_ANON_KEY=your-supabase-anon-key
+```
+apps/web/              Next.js 16 + Tailwind + shadcn (TypeScript)
+apps/mobile/           Expo, Android (Phase 3, chưa có)
+packages/shared/       Code dùng chung: todayVN(), kiểu dữ liệu, hàm gọi API
+supabase/migrations/   SQL áp lên Supabase theo thứ tự tên file
+docs/                  Plan, báo cáo
 ```
 
-## Cài đặt và chạy local
+## Chạy local
+
+Cần Node.js 20+ và một dự án Supabase.
 
 ```bash
 npm install
-npm run dev
+cp apps/web/.env.example apps/web/.env.local   # điền URL và publishable key
+npm run dev                                    # http://localhost:3000
 ```
 
-Sau khi chạy, mở `http://localhost:3000`.
-
-## Scripts
-
-```bash
-npm run dev
-npm run build
-npm run start
+```env
+NEXT_PUBLIC_SUPABASE_URL=https://<project>.supabase.co
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_<key>
 ```
 
-## Ghi chú phát triển
+## Scripts (chạy ở gốc repo)
 
-- App dùng `src/` làm gốc cho mã nguồn.
-- Logic gọi Supabase đang nằm trực tiếp trong các page component.
-- Khi chỉnh UI, nên giữ nguyên route, schema và luồng auth hiện có.
+| Lệnh | Việc |
+|---|---|
+| `npm run dev` | Chạy web |
+| `npm run build` | Build web |
+| `npm run typecheck` | Kiểm tra kiểu cho mọi workspace |
 
-## Hướng phát triển tiếp theo
+## Database
 
-- Thêm layout điều hướng chung cho desktop và mobile.
-- Chuẩn hóa empty state, loading state và progress UI.
-- Cải thiện responsive để dùng tốt trên điện thoại.
+Áp migration trong `supabase/migrations/` theo thứ tự (SQL Editor của Supabase hoặc `supabase db push`).
+
+- `20261201000000_drop_legacy.sql` **xoá các bảng cũ** của Long Dashboards. Export dữ liệu trước nếu cần.
+
+Chỉ có một tài khoản: tạo user trong Supabase Dashboard → Authentication, rồi tắt đăng ký mới.
