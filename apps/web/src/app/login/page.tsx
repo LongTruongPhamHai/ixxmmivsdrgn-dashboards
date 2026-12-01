@@ -11,13 +11,27 @@ export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(false);
+  // "forgot": chỉ hỏi email để gửi link đặt lại mật khẩu
+  const [mode, setMode] = useState<"signin" | "forgot">("signin");
   const router = useRouter();
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError("");
+    setNotice("");
     setLoading(true);
+
+    if (mode === "forgot") {
+      const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+        redirectTo: `${window.location.origin}/reset-password`,
+      });
+      setLoading(false);
+      if (error) setError(error.message);
+      else setNotice("Đã gửi email. Mở link trong email để đặt mật khẩu mới.");
+      return;
+    }
 
     const { error } = await supabase.auth.signInWithPassword({ email, password });
 
@@ -27,6 +41,12 @@ export default function LoginPage() {
     } else {
       router.push("/");
     }
+  };
+
+  const switchMode = (next: "signin" | "forgot") => {
+    setMode(next);
+    setError("");
+    setNotice("");
   };
 
   const inputClass =
@@ -42,7 +62,9 @@ export default function LoginPage() {
           <div>
             <h1 className="text-xl font-bold text-foreground tracking-tight">Notebook</h1>
             <p className="text-muted-foreground text-xs font-medium mt-1">
-              Đăng nhập để ghi log hôm nay
+              {mode === "forgot"
+                ? "Nhập email để nhận link đặt lại mật khẩu"
+                : "Đăng nhập để ghi log hôm nay"}
             </p>
           </div>
         </div>
@@ -50,6 +72,11 @@ export default function LoginPage() {
         {error && (
           <div className="bg-destructive/10 border border-destructive/20 text-destructive text-xs font-semibold px-4 py-3 rounded-lg leading-relaxed">
             {error}
+          </div>
+        )}
+        {notice && (
+          <div className="bg-primary/10 border border-primary/20 text-primary text-xs font-semibold px-4 py-3 rounded-lg leading-relaxed">
+            {notice}
           </div>
         )}
 
@@ -72,10 +99,20 @@ export default function LoginPage() {
             </div>
           </div>
 
+          {mode === "signin" && (
           <div className="space-y-1.5">
-            <label htmlFor="password" className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
-              Mật khẩu
-            </label>
+            <div className="flex items-center justify-between">
+              <label htmlFor="password" className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
+                Mật khẩu
+              </label>
+              <button
+                type="button"
+                onClick={() => switchMode("forgot")}
+                className="text-xs font-semibold text-primary hover:underline"
+              >
+                Quên mật khẩu?
+              </button>
+            </div>
             <div className="relative">
               <KeyRound className="absolute left-3 top-1/2 -translate-y-1/2 h-4.5 w-4.5 text-muted-foreground/70 pointer-events-none" />
               <input
@@ -89,6 +126,7 @@ export default function LoginPage() {
               />
             </div>
           </div>
+          )}
 
           <button
             type="submit"
@@ -97,11 +135,23 @@ export default function LoginPage() {
           >
             {loading ? (
               <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary-foreground border-t-transparent" />
+            ) : mode === "forgot" ? (
+              "Gửi link đặt lại"
             ) : (
               "Đăng nhập"
             )}
           </button>
         </form>
+
+        {mode === "forgot" && (
+          <button
+            type="button"
+            onClick={() => switchMode("signin")}
+            className="w-full text-center text-xs font-semibold text-muted-foreground hover:text-foreground"
+          >
+            ← Quay lại đăng nhập
+          </button>
+        )}
       </div>
     </div>
   );

@@ -6,6 +6,8 @@ import { useAuth } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import { useColors } from "@/lib/theme";
 
+const WEB_URL = process.env.EXPO_PUBLIC_WEB_URL ?? "https://ixxmmivsdrgn-dashboards.vercel.app";
+
 // Chỉ đăng nhập; tài khoản được tạo sẵn trên Supabase.
 export default function Login() {
   const c = useColors();
@@ -13,6 +15,7 @@ export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
 
   if (session) return <Redirect href="/" />;
@@ -25,6 +28,20 @@ export default function Login() {
     if (error) setError(error.message);
   };
 
+  // Đặt lại mật khẩu trên web: email chứa link mở trang /reset-password của web.
+  const forgot = async () => {
+    setError("");
+    setNotice("");
+    if (!email.trim()) return setError("Nhập email trước, rồi bấm Quên mật khẩu.");
+    setBusy(true);
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+      redirectTo: `${WEB_URL}/reset-password`,
+    });
+    setBusy(false);
+    if (error) setError(error.message);
+    else setNotice("Đã gửi email. Mở link trong email để đặt mật khẩu mới.");
+  };
+
   const input = [styles.input, { borderColor: c.border, color: c.text, backgroundColor: c.muted }];
 
   return (
@@ -34,6 +51,7 @@ export default function Login() {
         <Text style={{ color: c.subtle, textAlign: "center" }}>Đăng nhập để ghi log hôm nay</Text>
 
         {!!error && <Text style={{ color: c.danger }}>{error}</Text>}
+        {!!notice && <Text style={{ color: c.primary }}>{notice}</Text>}
 
         <TextInput
           style={input}
@@ -61,6 +79,9 @@ export default function Login() {
           style={({ pressed }) => [styles.button, { backgroundColor: c.primary, opacity: pressed || busy ? 0.7 : 1 }]}
         >
           {busy ? <ActivityIndicator color={c.onPrimary} /> : <Text style={styles.buttonText}>Đăng nhập</Text>}
+        </Pressable>
+        <Pressable onPress={forgot} disabled={busy} hitSlop={8} style={{ alignSelf: "center", padding: 8 }}>
+          <Text style={{ color: c.primary, fontWeight: "600" }}>Quên mật khẩu?</Text>
         </Pressable>
       </View>
     </SafeAreaView>
