@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
+import { PinGate } from "@/components/pin-gate";
 import { AuthProvider } from "@/lib/auth";
 import { persister, queryClient } from "@/lib/query";
 import { scheduleDailyReview } from "@/lib/reminder";
@@ -20,7 +21,9 @@ export default function RootLayout() {
     >
       <AuthProvider>
         <StatusBar style="auto" />
-        <Stack screenOptions={{ headerShown: false }} />
+        <PinGate>
+          <Stack screenOptions={{ headerShown: false }} />
+        </PinGate>
       </AuthProvider>
     </PersistQueryClientProvider>
   );

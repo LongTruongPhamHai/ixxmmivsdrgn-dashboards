@@ -3,6 +3,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 
 import { Redirect } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAuth } from "@/lib/auth";
+import { beginPasswordLogin, cancelPasswordLogin, markPasswordLogin } from "@notebook/shared";
 import { supabase } from "@/lib/supabase";
 import { useColors } from "@/lib/theme";
 
@@ -23,7 +24,10 @@ export default function Login() {
   const submit = async () => {
     setError("");
     setBusy(true);
-    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+    beginPasswordLogin();
+    const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+    if (data.user) markPasswordLogin(data.user.id);
+    else cancelPasswordLogin();
     setBusy(false);
     if (error) setError(error.message);
   };

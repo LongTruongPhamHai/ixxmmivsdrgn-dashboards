@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { KeyRound, Mail } from "lucide-react";
+import { beginPasswordLogin, cancelPasswordLogin, markPasswordLogin } from "@notebook/shared";
 import { supabase } from "@/lib/supabase";
 
 // Chỉ đăng nhập, không có đăng ký: notebook chỉ có một tài khoản.
@@ -33,7 +34,10 @@ export default function LoginPage() {
       return;
     }
 
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    beginPasswordLogin();
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+    if (data.user) markPasswordLogin(data.user.id);
+    else cancelPasswordLogin();
 
     setLoading(false);
     if (error) {
