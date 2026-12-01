@@ -8,7 +8,7 @@ Kế hoạch và các quyết định đã chốt: [docs/notebook-plan.md](docs/
 
 ```
 apps/web/              Next.js 16 + Tailwind + shadcn (TypeScript)
-apps/mobile/           Expo, Android (Phase 3, chưa có)
+apps/mobile/           Expo SDK 58 + expo-router, Android (APK)
 packages/shared/       Code dùng chung: todayVN(), kiểu dữ liệu, hàm gọi API
 supabase/migrations/   SQL áp lên Supabase theo thứ tự tên file
 docs/                  Plan, báo cáo
@@ -29,12 +29,34 @@ NEXT_PUBLIC_SUPABASE_URL=https://<project>.supabase.co
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_<key>
 ```
 
+## App Android
+
+```bash
+cp apps/mobile/.env.example apps/mobile/.env.local   # cùng URL và key với web
+npm run mobile                                       # quét QR bằng Expo Go để chạy thử
+```
+
+Build APK (cần tài khoản Expo miễn phí, build trên cloud):
+
+```bash
+cd apps/mobile
+npx eas-cli@latest login
+npx eas-cli@latest build -p android --profile apk
+```
+
+Xong sẽ có link tải APK, mở trên điện thoại để cài. Bản mới thì build lại và cài đè.
+
+- **Offline:** dữ liệu đã tải được lưu trong máy. Thao tác khi mất mạng được xếp hàng (kể cả khi tắt app) và tự gửi khi có mạng, theo đúng thứ tự.
+- **Nhắc review:** thông báo lúc 21:30 mỗi ngày. Lần đầu mở app sẽ hỏi quyền thông báo.
+- Trên app: giữ lâu một task để đổi tên, đổi trạng thái, ưu tiên hoặc xoá; giữ lâu một dòng log để xoá. Kéo thả đổi thứ tự chỉ có trên web.
+
 ## Scripts (chạy ở gốc repo)
 
 | Lệnh | Việc |
 |---|---|
 | `npm run dev` | Chạy web |
 | `npm run build` | Build web |
+| `npm run mobile` | Chạy Expo dev server cho app |
 | `npm run typecheck` | Kiểm tra kiểu cho mọi workspace |
 
 ## Database

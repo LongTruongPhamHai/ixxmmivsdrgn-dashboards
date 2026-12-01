@@ -21,6 +21,8 @@ export async function getDay(sb: SupabaseClient, date: DateString): Promise<DayV
 }
 
 export interface NewTask {
+  /** Tuỳ chọn: app tự sinh id để tạo task khi offline rồi sửa tiếp trước khi đồng bộ. */
+  id?: string;
   title: string;
   planned_for?: DateString;
   priority?: TaskPriority;
