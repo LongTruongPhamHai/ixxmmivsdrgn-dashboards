@@ -1,32 +1,33 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
-import { ChevronLeft, ChevronRight, LogOut, X } from "lucide-react";
+import { Suspense, useState, type ReactNode } from "react";
+import { useSearchParams } from "next/navigation";
+import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { addDays, formatDayVN, todayVN, type DateString } from "@notebook/shared";
-import { useAuth } from "@/lib/auth-context";
 import { useDay } from "@/lib/use-day";
-import { supabase } from "@/lib/supabase";
-import { useTheme, type Theme } from "@/components/theme-provider";
+import { AppShell } from "@/components/app-shell";
 import { TaskList } from "@/components/notebook/task-list";
 import { EntryList } from "@/components/notebook/entry-list";
 import { ReviewForm } from "@/components/notebook/review-form";
 
 export default function HomePage() {
-  const { user, loading } = useAuth();
-  const router = useRouter();
-
-  useEffect(() => {
-    if (!loading && !user) router.replace("/login");
-  }, [loading, user, router]);
-
-  if (loading || !user) return null;
-  return <Notebook />;
+  return (
+    <AppShell>
+      {/* useSearchParams cần Suspense khi trang được dựng tĩnh */}
+      <Suspense>
+        <Notebook />
+      </Suspense>
+    </AppShell>
+  );
 }
+
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 function Notebook() {
   const today = todayVN();
-  const [date, setDate] = useState<DateString>(today);
+  // ?date=YYYY-MM-DD: mở thẳng một ngày (từ trang Tổng kết)
+  const param = useSearchParams().get("date");
+  const [date, setDate] = useState<DateString>(param && DATE_RE.test(param) ? param : today);
   const { day, setDay, error, setError, loading } = useDay(date);
 
   const isToday = date === today;
@@ -65,10 +66,6 @@ function Notebook() {
             Về hôm nay
           </button>
         )}
-        <ThemeSelect />
-        <NavButton label="Đăng xuất" onClick={() => supabase.auth.signOut()}>
-          <LogOut className="h-4 w-4" />
-        </NavButton>
       </header>
 
       {active.length > 0 && (
@@ -156,33 +153,5 @@ function NavButton({ label, onClick, children }: { label: string; onClick: () =>
     >
       {children}
     </button>
-  );
-}
-
-const themes: { value: Theme; label: string }[] = [
-  { value: "system", label: "Theo hệ thống" },
-  { value: "light", label: "Sáng" },
-  { value: "dark", label: "Tối" },
-  { value: "dark-blue", label: "Tối · xanh dương" },
-  { value: "dark-emerald", label: "Tối · ngọc lục" },
-  { value: "dark-purple", label: "Tối · tím" },
-];
-
-function ThemeSelect() {
-  const { theme, setTheme, mounted } = useTheme();
-  if (!mounted) return null;
-  return (
-    <select
-      value={theme}
-      onChange={(e) => setTheme(e.target.value as Theme)}
-      aria-label="Giao diện"
-      className="rounded-lg border border-border bg-background px-2 py-1.5 text-xs"
-    >
-      {themes.map((t) => (
-        <option key={t.value} value={t.value}>
-          {t.label}
-        </option>
-      ))}
-    </select>
   );
 }

@@ -6,6 +6,7 @@ import { PinGate } from "@/components/pin-gate";
 import { AuthProvider } from "@/lib/auth";
 import { persister, queryClient } from "@/lib/query";
 import { scheduleDailyReview } from "@/lib/reminder";
+import { useColors } from "@/lib/theme";
 
 export default function RootLayout() {
   useEffect(() => {
@@ -20,11 +21,17 @@ export default function RootLayout() {
       onSuccess={() => queryClient.resumePausedMutations()}
     >
       <AuthProvider>
-        <StatusBar style="auto" />
+        <ThemedStatusBar />
         <PinGate>
           <Stack screenOptions={{ headerShown: false }} />
         </PinGate>
       </AuthProvider>
     </PersistQueryClientProvider>
   );
+}
+
+// Thanh trạng thái theo giao diện đã chọn trong Hồ sơ (không chỉ theo hệ thống).
+function ThemedStatusBar() {
+  const c = useColors();
+  return <StatusBar style={c.scheme === "dark" ? "light" : "dark"} />;
 }

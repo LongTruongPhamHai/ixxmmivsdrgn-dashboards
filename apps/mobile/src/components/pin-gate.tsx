@@ -14,7 +14,7 @@ import { useAuth } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import { useColors } from "@/lib/theme";
 
-const sha256: HashFn = (text) => Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, text);
+export const sha256: HashFn = (text) => Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, text);
 
 // Rời app lâu hơn mức này thì khoá lại khi quay về.
 const RELOCK_AFTER_MS = 60 * 1000;

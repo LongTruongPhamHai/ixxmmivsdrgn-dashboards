@@ -10,14 +10,11 @@ import {
   Text,
   View,
 } from "react-native";
-import { Redirect } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { onlineManager, useIsMutating } from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
 import { addDays, formatDayVN, todayVN, type DateString } from "@notebook/shared";
-import { useAuth } from "@/lib/auth";
-import { supabase } from "@/lib/supabase";
-import { queryClient } from "@/lib/query";
 import { useColors, type Colors } from "@/lib/theme";
 import { useDayQuery, useNotebook } from "@/lib/use-notebook";
 import { TaskSection } from "@/components/tasks";
@@ -25,10 +22,9 @@ import { EntrySection } from "@/components/entries";
 import { ReviewSection } from "@/components/review";
 
 export default function Today() {
-  const { session, loading } = useAuth();
-  if (loading) return null;
-  if (!session) return <Redirect href="/login" />;
-  return <Notebook />;
+  // Mở từ Tổng kết: ?date=YYYY-MM-DD
+  const { date } = useLocalSearchParams<{ date?: string }>();
+  return <Notebook key={date ?? "today"} initialDate={date} />;
 }
 
 function useOnline() {
@@ -38,10 +34,12 @@ function useOnline() {
   );
 }
 
-function Notebook() {
+function Notebook({ initialDate }: { initialDate?: string }) {
   const c = useColors();
   const today = todayVN();
-  const [date, setDate] = useState<DateString>(today);
+  const [date, setDate] = useState<DateString>(
+    initialDate && /^\d{4}-\d{2}-\d{2}$/.test(initialDate) ? initialDate : today,
+  );
   const { data: day, error, isLoading, isRefetching, refetch } = useDayQuery(date);
   const api = useNotebook(date);
   const online = useOnline();
@@ -52,13 +50,8 @@ function Notebook() {
   const active = day?.tasks.filter((t) => t.status !== "dropped") ?? [];
   const done = active.filter((t) => t.status === "done").length;
 
-  const signOut = async () => {
-    await supabase.auth.signOut();
-    queryClient.clear();
-  };
-
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
+    <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: c.bg }}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <View style={[styles.header, { borderBottomColor: c.border }]}>
           <NavButton c={c} label="‹" onPress={() => setDate(addDays(date, -1))} />
@@ -113,9 +106,6 @@ function Notebook() {
             </>
           )}
 
-          <Pressable onPress={signOut} style={{ alignSelf: "center", padding: 12 }}>
-            <Text style={{ color: c.subtle }}>Đăng xuất</Text>
-          </Pressable>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>

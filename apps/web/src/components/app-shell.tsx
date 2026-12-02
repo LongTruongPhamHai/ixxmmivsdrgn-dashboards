@@ -1,0 +1,87 @@
+"use client";
+
+import { useEffect, type ReactNode } from "react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { BarChart3, NotebookPen, UserRound } from "lucide-react";
+import { useAuth } from "@/lib/auth-context";
+
+const LINKS = [
+  { href: "/", label: "Hôm nay", icon: NotebookPen },
+  { href: "/summary", label: "Tổng kết", icon: BarChart3 },
+  { href: "/profile", label: "Hồ sơ", icon: UserRound },
+];
+
+/** Khung chung của các trang sau khi đăng nhập: chặn khi chưa đăng nhập + menu điều hướng. */
+export function AppShell({ children }: { children: ReactNode }) {
+  const { user, loading } = useAuth();
+  const router = useRouter();
+  const pathname = usePathname();
+
+  useEffect(() => {
+    if (!loading && !user) router.replace("/login");
+  }, [loading, user, router]);
+
+  if (loading || !user) return null;
+
+  return (
+    <div className="min-h-screen pb-16 sm:pb-0">
+      <nav className="sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur">
+        <div className="mx-auto flex max-w-5xl items-center gap-1 px-4 py-2 sm:px-6">
+          <Link href="/" className="mr-3 flex items-center gap-2 font-bold tracking-tight">
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/10 text-sm text-primary">N</span>
+            <span className="hidden sm:inline">Notebook</span>
+          </Link>
+          {/* Màn hình lớn: menu trên cùng */}
+          <div className="hidden flex-1 items-center gap-1 sm:flex">
+            {LINKS.map((l) => (
+              <NavLink key={l.href} {...l} active={pathname === l.href} />
+            ))}
+          </div>
+        </div>
+      </nav>
+
+      {children}
+
+      {/* Điện thoại: menu dưới đáy, dễ bấm bằng ngón cái */}
+      <nav className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-3 border-t border-border bg-background/95 backdrop-blur sm:hidden">
+        {LINKS.map(({ href, label, icon: Icon }) => (
+          <Link
+            key={href}
+            href={href}
+            className={`flex flex-col items-center gap-0.5 py-2 text-[11px] font-semibold ${
+              pathname === href ? "text-primary" : "text-muted-foreground"
+            }`}
+          >
+            <Icon className="h-5 w-5" />
+            {label}
+          </Link>
+        ))}
+      </nav>
+    </div>
+  );
+}
+
+function NavLink({
+  href,
+  label,
+  icon: Icon,
+  active,
+}: {
+  href: string;
+  label: string;
+  icon: typeof NotebookPen;
+  active: boolean;
+}) {
+  return (
+    <Link
+      href={href}
+      className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors ${
+        active ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground"
+      }`}
+    >
+      <Icon className="h-4 w-4" />
+      {label}
+    </Link>
+  );
+}

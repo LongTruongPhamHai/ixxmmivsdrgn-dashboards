@@ -1,7 +1,10 @@
+import "expo-sqlite/localStorage/install";
+import { useSyncExternalStore } from "react";
 import { useColorScheme } from "react-native";
 
 // Màu gần với bảng màu web (globals.css), dạng hex cho React Native.
 const light = {
+  scheme: "light" as "light" | "dark",
   bg: "#ffffff",
   card: "#ffffff",
   muted: "#f4f4f5",
@@ -16,6 +19,7 @@ const light = {
 };
 
 const dark: typeof light = {
+  scheme: "dark",
   bg: "#0a0a0a",
   card: "#171717",
   muted: "#262626",
@@ -31,6 +35,34 @@ const dark: typeof light = {
 
 export type Colors = typeof light;
 
+// Lựa chọn giao diện của người dùng, lưu trên máy. "system" = theo cài đặt điện thoại.
+export type ThemePref = "system" | "light" | "dark";
+const THEME_KEY = "app-theme";
+const listeners = new Set<() => void>();
+
+function readPref(): ThemePref {
+  const v = localStorage.getItem(THEME_KEY);
+  return v === "light" || v === "dark" ? v : "system";
+}
+
+export function setThemePref(pref: ThemePref) {
+  localStorage.setItem(THEME_KEY, pref);
+  listeners.forEach((l) => l());
+}
+
+export function useThemePref(): ThemePref {
+  return useSyncExternalStore(
+    (cb) => {
+      listeners.add(cb);
+      return () => listeners.delete(cb);
+    },
+    readPref,
+  );
+}
+
 export function useColors(): Colors {
-  return useColorScheme() === "dark" ? dark : light;
+  const system = useColorScheme();
+  const pref = useThemePref();
+  const resolved = pref === "system" ? system : pref;
+  return resolved === "dark" ? dark : light;
 }
