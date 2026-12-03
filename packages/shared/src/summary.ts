@@ -12,7 +12,6 @@ export interface DayStat {
   /** Task đang nằm ở ngày đó, trừ task đã bỏ. Task chưa xong của ngày cũ đã bị dời sang ngày sau. */
   planned: number;
   entries: number;
-  energy: number | null;
   reviewed: boolean;
 }
 
@@ -23,7 +22,7 @@ export interface CarriedTask {
   planned_for: DateString;
 }
 
-export type ReviewDay = Pick<DailyLog, "date" | "wins" | "blockers" | "lessons" | "tomorrow" | "energy">;
+export type ReviewDay = Pick<DailyLog, "date" | "review">;
 
 export interface Summary {
   from: DateString;
@@ -34,7 +33,6 @@ export interface Summary {
     entries: number;
     reviewedDays: number;
     activeDays: number;
-    avgEnergy: number | null;
     /** Số ngày liên tiếp có log hoặc review, tính lùi từ hôm nay (hoặc hôm qua nếu hôm nay chưa ghi). */
     streak: number;
   };
@@ -49,7 +47,7 @@ function unwrap<T>({ data, error }: { data: T | null; error: { message: string }
   return data as T;
 }
 
-const hasReview = (l: ReviewDay) => !!(l.wins || l.blockers || l.lessons || l.tomorrow || l.energy);
+const hasReview = (l: ReviewDay) => !!l.review?.trim();
 
 export async function getSummary(sb: SupabaseClient, dayCount: number): Promise<Summary> {
   const to = todayVN();
@@ -62,7 +60,7 @@ export async function getSummary(sb: SupabaseClient, dayCount: number): Promise<
     sb.from("tasks").select("completed_at").is("deleted_at", null).eq("status", "done").gte("completed_at", fromTs),
     sb
       .from("daily_logs")
-      .select("date, wins, blockers, lessons, tomorrow, energy")
+      .select("date, review")
       .gte("date", from)
       .lte("date", to)
       .order("date", { ascending: false }),
@@ -79,7 +77,7 @@ export async function getSummary(sb: SupabaseClient, dayCount: number): Promise<
 
   const byDate = new Map<DateString, DayStat>();
   for (let d = from; d <= to; d = addDays(d, 1)) {
-    byDate.set(d, { date: d, done: 0, planned: 0, entries: 0, energy: null, reviewed: false });
+    byDate.set(d, { date: d, done: 0, planned: 0, entries: 0, reviewed: false });
   }
 
   for (const t of unwrap(tasks) as { planned_for: DateString; status: string }[]) {
@@ -98,13 +96,11 @@ export async function getSummary(sb: SupabaseClient, dayCount: number): Promise<
   for (const l of logRows) {
     const s = byDate.get(l.date);
     if (!s) continue;
-    s.energy = l.energy;
     s.reviewed = hasReview(l);
   }
 
   const days = [...byDate.values()];
   const active = (s: DayStat) => s.entries > 0 || s.reviewed;
-  const energies = days.map((d) => d.energy).filter((e): e is NonNullable<typeof e> => e != null);
 
   let streak = 0;
   for (let i = days.length - 1; i >= 0; i--) {
@@ -122,7 +118,6 @@ export async function getSummary(sb: SupabaseClient, dayCount: number): Promise<
       entries: days.reduce((n, d) => n + d.entries, 0),
       reviewedDays: days.filter((d) => d.reviewed).length,
       activeDays: days.filter(active).length,
-      avgEnergy: energies.length ? energies.reduce((a, b) => a + b, 0) / energies.length : null,
       streak,
     },
     carried: unwrap(carried) as CarriedTask[],

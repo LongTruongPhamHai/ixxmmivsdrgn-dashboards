@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { DateString } from "./date";
-import type { DailyLog, DayView, LogEntry, Task, TaskPriority, TaskStatus } from "./types";
+import type { DailyLog, DayView, LogEntry, PeriodNote, Task, TaskPriority, TaskStatus } from "./types";
 
 // Mọi thao tác dữ liệu của notebook. Web và app Android gọi đúng các hàm này,
 // truyền vào supabase client của mình. Logic nghiệp vụ nằm ở SQL (RPC + trigger).
@@ -69,18 +69,16 @@ export async function deleteEntry(sb: SupabaseClient, id: string): Promise<void>
   unwrap(await sb.from("log_entries").update({ deleted_at: new Date().toISOString() }).eq("id", id));
 }
 
-export type Review = Partial<Pick<DailyLog, "wins" | "blockers" | "lessons" | "tomorrow" | "energy">>;
+export interface Review {
+  review: string;
+}
 
-/** Lưu review. Trường không truyền thì giữ nguyên; muốn xoá nội dung thì truyền chuỗi rỗng. */
-export async function saveReview(sb: SupabaseClient, date: DateString, review: Review): Promise<DailyLog> {
-  return unwrap(
-    await sb.rpc("save_review", {
-      p_date: date,
-      p_wins: review.wins ?? null,
-      p_blockers: review.blockers ?? null,
-      p_lessons: review.lessons ?? null,
-      p_tomorrow: review.tomorrow ?? null,
-      p_energy: review.energy ?? null,
-    }),
-  );
+/** Lưu review của một ngày (một ô chữ). Chuỗi rỗng = xoá. */
+export async function saveReview(sb: SupabaseClient, date: DateString, { review }: Review): Promise<DailyLog> {
+  return unwrap(await sb.rpc("save_day_review", { p_date: date, p_review: review }));
+}
+
+/** Các bản tổng kết tháng / giai đoạn, mới nhất trước. */
+export async function getPeriodNotes(sb: SupabaseClient): Promise<PeriodNote[]> {
+  return unwrap(await sb.from("period_notes").select("*").order("period_end", { ascending: false }).order("period_start"));
 }

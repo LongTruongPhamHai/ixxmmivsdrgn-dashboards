@@ -90,16 +90,16 @@ function Notebook({ initialDate }: { initialDate?: string }) {
 
           {day && (
             <>
-              <Section title="Task" c={c}>
+              <Section title="TODO" c={c}>
                 <TaskSection tasks={day.tasks} editable={!isPast} api={api} c={c} />
               </Section>
               {date <= today && (
-                <Section title="Log" c={c}>
+                <Section title="LOG" c={c}>
                   <EntrySection entries={day.entries} editable={isToday} api={api} c={c} />
                 </Section>
               )}
               {date <= today && (
-                <Section title="Review cuối ngày" c={c}>
+                <Section title="REVIEW" c={c}>
                   <ReviewSection key={date} log={day.log} editable={isToday} api={api} c={c} />
                 </Section>
               )}

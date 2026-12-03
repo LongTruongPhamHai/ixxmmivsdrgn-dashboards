@@ -31,6 +31,8 @@ export interface DailyLog {
   lessons: string | null;
   tomorrow: string | null;
   energy: 1 | 2 | 3 | 4 | 5 | null;
+  /** Review cuối ngày: một ô chữ tự do (các cột ở trên là dạng cũ, không còn dùng). */
+  review: string | null;
   rolled_over_at: string | null;
   created_at: string;
   updated_at: string;
@@ -44,6 +46,18 @@ export interface LogEntry {
   text: string;
   created_at: string;
   deleted_at: string | null;
+}
+
+/** Tổng kết một tháng / giai đoạn, nội dung dạng markdown. */
+export interface PeriodNote {
+  id: string;
+  user_id: string;
+  title: string;
+  period_start: DateString;
+  period_end: DateString;
+  body: string;
+  created_at: string;
+  updated_at: string;
 }
 
 /** Kết quả của RPC get_today() / get_day(date). */

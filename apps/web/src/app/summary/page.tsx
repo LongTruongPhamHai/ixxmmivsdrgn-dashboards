@@ -2,7 +2,8 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { formatDayVN, getSummary, type Summary } from "@notebook/shared";
+import { formatDayVN, getPeriodNotes, getSummary, type PeriodNote, type Summary } from "@notebook/shared";
+import { Markdown } from "@/components/markdown";
 import { AppShell } from "@/components/app-shell";
 import { supabase } from "@/lib/supabase";
 
@@ -73,10 +74,7 @@ function SummaryView() {
             <Stat label="Dòng log" value={data.totals.entries} />
             <Stat label="Ngày đã review" value={`${data.totals.reviewedDays}/${range}`} />
             <Stat label="Chuỗi ngày ghi" value={`${data.totals.streak} ngày`} />
-            <Stat
-              label="Năng lượng TB"
-              value={data.totals.avgEnergy == null ? "—" : `${data.totals.avgEnergy.toFixed(1)}/5`}
-            />
+            <Stat label="Ngày có ghi" value={`${data.totals.activeDays}/${range}`} />
           </div>
 
           <Card title="Task xong mỗi ngày">
@@ -109,18 +107,8 @@ function SummaryView() {
                     href={`/?date=${r.date}`}
                     className="block rounded-xl border border-border p-3 transition-colors hover:bg-muted/50"
                   >
-                    <div className="mb-1.5 flex items-center gap-2">
-                      <span className="text-sm font-bold">{formatDayVN(r.date)}</span>
-                      {r.energy != null && (
-                        <span className="text-xs text-muted-foreground">· năng lượng {r.energy}/5</span>
-                      )}
-                    </div>
-                    <dl className="grid gap-1 text-sm sm:grid-cols-[7rem_1fr]">
-                      <ReviewLine label="Làm tốt" text={r.wins} />
-                      <ReviewLine label="Vướng" text={r.blockers} />
-                      <ReviewLine label="Bài học" text={r.lessons} />
-                      <ReviewLine label="Ngày mai" text={r.tomorrow} />
-                    </dl>
+                    <div className="mb-1 text-sm font-bold">{formatDayVN(r.date)}</div>
+                    <p className="line-clamp-6 whitespace-pre-wrap text-sm">{r.review}</p>
                   </Link>
                 ))}
               </div>
@@ -128,6 +116,8 @@ function SummaryView() {
           </Card>
         </>
       )}
+
+      <PeriodNotes />
     </main>
   );
 }
@@ -147,16 +137,6 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
       <h2 className="text-sm font-bold uppercase tracking-wider text-muted-foreground">{title}</h2>
       {children}
     </section>
-  );
-}
-
-function ReviewLine({ label, text }: { label: string; text: string | null }) {
-  if (!text) return null;
-  return (
-    <>
-      <dt className="text-xs font-semibold text-muted-foreground sm:pt-0.5">{label}</dt>
-      <dd className="whitespace-pre-line">{text}</dd>
-    </>
   );
 }
 
@@ -198,5 +178,46 @@ function DoneChart({ data }: { data: Summary }) {
         task đang nằm ở ngày đó · bấm cột để mở ngày
       </p>
     </div>
+  );
+}
+
+/** Tổng kết theo tháng / giai đoạn (nhập từ sổ cũ hoặc viết sau). */
+function PeriodNotes() {
+  const [notes, setNotes] = useState<PeriodNote[] | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
+
+  useEffect(() => {
+    getPeriodNotes(supabase)
+      .then(setNotes)
+      .catch(() => setNotes([]));
+  }, []);
+
+  if (!notes?.length) return null;
+  return (
+    <Card title="Tổng kết tháng">
+      <div className="divide-y divide-border">
+        {notes.map((n) => (
+          <div key={n.id} className="py-2">
+            <button
+              type="button"
+              onClick={() => setOpen(open === n.id ? null : n.id)}
+              aria-expanded={open === n.id}
+              className="flex w-full items-center gap-2 text-left"
+            >
+              <span className="flex-1 font-semibold">{n.title}</span>
+              <span className="text-xs text-muted-foreground">
+                {formatDayVN(n.period_start)} → {formatDayVN(n.period_end)}
+              </span>
+              <span className="text-muted-foreground">{open === n.id ? "−" : "+"}</span>
+            </button>
+            {open === n.id && (
+              <div className="pt-3">
+                <Markdown text={n.body} />
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+    </Card>
   );
 }

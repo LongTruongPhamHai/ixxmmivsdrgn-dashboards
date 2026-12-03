@@ -3,7 +3,7 @@ import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, T
 import { router } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useQuery } from "@tanstack/react-query";
-import { formatDayVN, getSummary, type Summary } from "@notebook/shared";
+import { formatDayVN, getPeriodNotes, getSummary, type Summary } from "@notebook/shared";
 import { supabase } from "@/lib/supabase";
 import { useColors, type Colors } from "@/lib/theme";
 
@@ -52,6 +52,7 @@ export default function SummaryScreen() {
         {error && !data && <Text style={{ color: c.danger }}>{error.message}</Text>}
         {isLoading && <ActivityIndicator style={{ marginTop: 40 }} />}
         {data && <Body data={data} range={range} c={c} />}
+        <PeriodNotes c={c} />
       </ScrollView>
     </SafeAreaView>
   );
@@ -69,7 +70,7 @@ function Body({ data, range, c }: { data: Summary; range: number; c: Colors }) {
         <Stat c={c} label="Dòng log" value={t.entries} />
         <Stat c={c} label="Đã review" value={`${t.reviewedDays}/${range}`} />
         <Stat c={c} label="Chuỗi ngày ghi" value={t.streak} />
-        <Stat c={c} label="Năng lượng TB" value={t.avgEnergy == null ? "—" : `${t.avgEnergy.toFixed(1)}/5`} />
+        <Stat c={c} label="Ngày có ghi" value={`${t.activeDays}/${range}`} />
       </View>
 
       <Card c={c} title="Task xong mỗi ngày">
@@ -117,16 +118,10 @@ function Body({ data, range, c }: { data: Summary; range: number; c: Colors }) {
                 { borderColor: c.border, backgroundColor: pressed ? c.muted : "transparent" },
               ]}
             >
-              <Text style={{ color: c.text, fontWeight: "700" }}>
-                {formatDayVN(r.date)}
-                {r.energy != null ? (
-                  <Text style={{ color: c.subtle, fontWeight: "400" }}> · năng lượng {r.energy}/5</Text>
-                ) : null}
+              <Text style={{ color: c.text, fontWeight: "700" }}>{formatDayVN(r.date)}</Text>
+              <Text style={{ color: c.text }} numberOfLines={6}>
+                {r.review}
               </Text>
-              <ReviewLine c={c} label="Làm tốt" text={r.wins} />
-              <ReviewLine c={c} label="Vướng" text={r.blockers} />
-              <ReviewLine c={c} label="Bài học" text={r.lessons} />
-              <ReviewLine c={c} label="Ngày mai" text={r.tomorrow} />
             </Pressable>
           ))
         )}
@@ -153,13 +148,37 @@ function Card({ c, title, children }: { c: Colors; title: string; children: Reac
   );
 }
 
-function ReviewLine({ c, label, text }: { c: Colors; label: string; text: string | null }) {
-  if (!text) return null;
+// Tổng kết tháng: hiện dạng chữ, bỏ ký hiệu markdown cho dễ đọc trên điện thoại.
+function PeriodNotes({ c }: { c: Colors }) {
+  const { data } = useQuery({ queryKey: ["period-notes"], queryFn: () => getPeriodNotes(supabase) });
+  const [open, setOpen] = useState<string | null>(null);
+  if (!data?.length) return null;
   return (
-    <Text style={{ color: c.text }}>
-      <Text style={{ color: c.subtle, fontWeight: "600" }}>{label}: </Text>
-      {text}
-    </Text>
+    <Card c={c} title="Tổng kết tháng">
+      {data.map((n) => (
+        <View key={n.id} style={{ gap: 6 }}>
+          <Pressable onPress={() => setOpen(open === n.id ? null : n.id)} style={styles.row}>
+            <Text style={{ flex: 1, color: c.text, fontWeight: "700" }}>{n.title}</Text>
+            <Text style={{ color: c.subtle }}>{open === n.id ? "−" : "+"}</Text>
+          </Pressable>
+          {open === n.id &&
+            n.body.split(/\r?\n/).map((line, i) => {
+              if (!line.trim() || /^\|[\s-|]+\|$/.test(line.trim())) return null;
+              const heading = line.startsWith("## ");
+              const text = heading
+                ? line.slice(3)
+                : line.trim().startsWith("|")
+                  ? line.trim().replace(/^\||\|$/g, "").split("|").map((s) => s.trim()).join("  ·  ")
+                  : line.replace(/^(\s*)- /, (_m, sp: string) => `${sp}• `);
+              return (
+                <Text key={i} style={{ color: heading ? c.subtle : c.text, fontWeight: heading ? "700" : "400", marginTop: heading ? 6 : 0 }}>
+                  {text}
+                </Text>
+              );
+            })}
+        </View>
+      ))}
+    </Card>
   );
 }
 

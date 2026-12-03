@@ -91,7 +91,7 @@ function Notebook() {
       ) : (
         day && (
           <div className="grid items-start gap-6 lg:grid-cols-2">
-            <Section title="Task">
+            <Section title="TODO">
               <TaskList
                 key={date}
                 date={date}
@@ -104,7 +104,7 @@ function Notebook() {
 
             <div className="space-y-6">
               {!(date > today) && (
-                <Section title="Log">
+                <Section title="LOG">
                   <EntryList
                     entries={day.entries}
                     editable={isToday}
@@ -114,7 +114,7 @@ function Notebook() {
                 </Section>
               )}
               {!(date > today) && (
-                <Section title="Review cuối ngày">
+                <Section title="REVIEW">
                   <ReviewForm
                     key={date}
                     date={date}
