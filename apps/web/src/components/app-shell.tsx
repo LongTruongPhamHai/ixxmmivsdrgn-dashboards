@@ -7,9 +7,9 @@ import { BarChart3, NotebookPen, UserRound } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 
 const LINKS = [
-  { href: "/", label: "Hôm nay", icon: NotebookPen },
-  { href: "/summary", label: "Tổng kết", icon: BarChart3 },
-  { href: "/profile", label: "Hồ sơ", icon: UserRound },
+  { href: "/", label: "Today", icon: NotebookPen },
+  { href: "/summary", label: "Summary", icon: BarChart3 },
+  { href: "/profile", label: "Profile", icon: UserRound },
 ];
 
 /** Khung chung của các trang sau khi đăng nhập: chặn khi chưa đăng nhập + menu điều hướng. */

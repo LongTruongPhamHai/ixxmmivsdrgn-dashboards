@@ -4,6 +4,8 @@ import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { LogOut } from "lucide-react";
 import { PIN_LENGTH, checkPin, isValidPin, pinExpiresAt, setPin } from "@notebook/shared";
 import { AppShell } from "@/components/app-shell";
+import { AndroidDownload, VersionLabel } from "@/components/android-download";
+import { DataTransfer } from "@/components/data-transfer";
 import { sha256 } from "@/components/pin-gate";
 import { useTheme, type Theme } from "@/components/theme-provider";
 import { useAuth } from "@/lib/auth-context";
@@ -23,18 +25,21 @@ function Profile() {
   return (
     <main className="mx-auto max-w-2xl space-y-6 p-4 sm:p-6">
       <header>
-        <h1 className="text-xl font-bold tracking-tight">Hồ sơ</h1>
+        <h1 className="text-xl font-bold tracking-tight">Profile</h1>
         <p className="text-xs text-muted-foreground">{user.email}</p>
       </header>
 
-      <Card title="Mật khẩu">
+      <Card title="Password">
         <PasswordForm />
       </Card>
-      <Card title="Mã PIN">
+      <Card title="PIN">
         <PinForm uid={user.id} />
       </Card>
-      <Card title="Giao diện">
+      <Card title="Appearance">
         <ThemePicker />
+      </Card>
+      <Card title="Data · Word (.docx)">
+        <DataTransfer userId={user.id} />
       </Card>
 
       <button
@@ -43,8 +48,10 @@ function Profile() {
         className="flex w-full items-center justify-center gap-2 rounded-xl border border-destructive/30 py-2.5 text-sm font-semibold text-destructive hover:bg-destructive/10"
       >
         <LogOut className="h-4 w-4" />
-        Đăng xuất
+        Sign out
       </button>
+      <AndroidDownload />
+      <VersionLabel />
     </main>
   );
 }
@@ -80,15 +87,15 @@ function PasswordForm() {
     e.preventDefault();
     setError("");
     setOk("");
-    if (password.length < 6) return setError("Mật khẩu cần ít nhất 6 ký tự.");
-    if (password !== confirm) return setError("Hai mật khẩu không khớp.");
+    if (password.length < 6) return setError("Password must be at least 6 characters.");
+    if (password !== confirm) return setError("Passwords do not match.");
     setBusy(true);
     const { error } = await supabase.auth.updateUser({ password });
     setBusy(false);
     if (error) return setError(error.message);
     setPassword("");
     setConfirm("");
-    setOk("Đã đổi mật khẩu.");
+    setOk("Password changed.");
   };
 
   return (
@@ -96,8 +103,8 @@ function PasswordForm() {
       <input
         type="password"
         autoComplete="new-password"
-        placeholder="Mật khẩu mới"
-        aria-label="Mật khẩu mới"
+        placeholder="New password"
+        aria-label="New password"
         value={password}
         onChange={(e) => setPassword(e.target.value)}
         className={inputClass}
@@ -105,15 +112,15 @@ function PasswordForm() {
       <input
         type="password"
         autoComplete="new-password"
-        placeholder="Nhập lại mật khẩu mới"
-        aria-label="Nhập lại mật khẩu mới"
+        placeholder="Confirm new password"
+        aria-label="Confirm new password"
         value={confirm}
         onChange={(e) => setConfirm(e.target.value)}
         className={inputClass}
       />
       <Message error={error} ok={ok} />
       <button type="submit" disabled={busy} className={buttonClass}>
-        {busy ? "Đang lưu…" : "Đổi mật khẩu"}
+        {busy ? "Saving…" : "Change password"}
       </button>
     </form>
   );
@@ -122,7 +129,7 @@ function PasswordForm() {
 function formatLeft(ms: number) {
   const h = Math.floor(ms / 3_600_000);
   const m = Math.floor((ms % 3_600_000) / 60_000);
-  return h > 0 ? `${h} giờ ${m} phút` : `${m} phút`;
+  return h > 0 ? `${h} h ${m} min` : `${m} min`;
 }
 
 function PinForm({ uid }: { uid: string }) {
@@ -144,22 +151,27 @@ function PinForm({ uid }: { uid: string }) {
     e.preventDefault();
     setError("");
     setOk("");
-    if (!isValidPin(newPin)) return setError(`PIN mới phải gồm ${PIN_LENGTH} chữ số.`);
+    if (!isValidPin(newPin)) return setError(`New PIN must be ${PIN_LENGTH} digits.`);
     setBusy(true);
-    const r = await checkPin(uid, oldPin, sha256);
+    const r = await checkPin(supabase, uid, oldPin, sha256);
     if (r.result === "too-many") {
       await supabase.auth.signOut();
       return;
     }
     if (r.result === "wrong") {
       setBusy(false);
-      return setError(`PIN hiện tại không đúng. Còn ${r.left} lần thử.`);
+      return setError(`Current PIN is wrong. ${r.left} tries left.`);
     }
-    await setPin(uid, newPin, sha256);
+    try {
+      await setPin(supabase, uid, newPin, sha256);
+    } catch (e) {
+      setBusy(false);
+      return setError((e as Error).message);
+    }
     setBusy(false);
     setOldPin("");
     setNewPin("");
-    setOk("Đã đổi mã PIN.");
+    setOk("PIN changed.");
   };
 
   const pinInput = (label: string, value: string, set: (v: string) => void) => (
@@ -180,28 +192,28 @@ function PinForm({ uid }: { uid: string }) {
     <form onSubmit={submit} className="space-y-3">
       <p className="text-xs text-muted-foreground">
         {expires && expires > now
-          ? `Còn ${formatLeft(expires - now)} trước khi phải đăng nhập lại bằng mật khẩu.`
-          : "Phiên PIN đã hết hạn."}
+          ? `${formatLeft(expires - now)} left before you must sign in with your password again.`
+          : "PIN session has expired."}
       </p>
       <div className="grid gap-3 sm:grid-cols-2">
-        {pinInput("PIN hiện tại", oldPin, setOldPin)}
-        {pinInput("PIN mới", newPin, setNewPin)}
+        {pinInput("Current PIN", oldPin, setOldPin)}
+        {pinInput("New PIN", newPin, setNewPin)}
       </div>
       <Message error={error} ok={ok} />
       <button type="submit" disabled={busy} className={buttonClass}>
-        {busy ? "Đang lưu…" : "Đổi mã PIN"}
+        {busy ? "Saving…" : "Change PIN"}
       </button>
     </form>
   );
 }
 
 const themes: { value: Theme; label: string }[] = [
-  { value: "system", label: "Theo hệ thống" },
-  { value: "light", label: "Sáng" },
-  { value: "dark", label: "Tối" },
-  { value: "dark-blue", label: "Tối · xanh dương" },
-  { value: "dark-emerald", label: "Tối · ngọc lục" },
-  { value: "dark-purple", label: "Tối · tím" },
+  { value: "system", label: "System" },
+  { value: "light", label: "Light" },
+  { value: "dark", label: "Dark" },
+  { value: "dark-blue", label: "Dark · blue" },
+  { value: "dark-emerald", label: "Dark · emerald" },
+  { value: "dark-purple", label: "Dark · purple" },
 ];
 
 function ThemePicker() {

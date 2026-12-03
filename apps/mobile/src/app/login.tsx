@@ -36,14 +36,14 @@ export default function Login() {
   const forgot = async () => {
     setError("");
     setNotice("");
-    if (!email.trim()) return setError("Nhập email trước, rồi bấm Quên mật khẩu.");
+    if (!email.trim()) return setError("Enter your email first, then tap Forgot password.");
     setBusy(true);
     const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
       redirectTo: `${WEB_URL}/reset-password`,
     });
     setBusy(false);
     if (error) setError(error.message);
-    else setNotice("Đã gửi email. Mở link trong email để đặt mật khẩu mới.");
+    else setNotice("Email sent. Open the link in it to set a new password.");
   };
 
   const input = [styles.input, { borderColor: c.border, color: c.text, backgroundColor: c.muted }];
@@ -52,7 +52,7 @@ export default function Login() {
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
       <View style={styles.box}>
         <Text style={[styles.title, { color: c.text }]}>Notebook</Text>
-        <Text style={{ color: c.subtle, textAlign: "center" }}>Đăng nhập để ghi log hôm nay</Text>
+        <Text style={{ color: c.subtle, textAlign: "center" }}>Sign in to log today</Text>
 
         {!!error && <Text style={{ color: c.danger }}>{error}</Text>}
         {!!notice && <Text style={{ color: c.primary }}>{notice}</Text>}
@@ -69,7 +69,7 @@ export default function Login() {
         />
         <TextInput
           style={input}
-          placeholder="Mật khẩu"
+          placeholder="Password"
           placeholderTextColor={c.subtle}
           secureTextEntry
           autoComplete="current-password"
@@ -82,10 +82,10 @@ export default function Login() {
           disabled={busy}
           style={({ pressed }) => [styles.button, { backgroundColor: c.primary, opacity: pressed || busy ? 0.7 : 1 }]}
         >
-          {busy ? <ActivityIndicator color={c.onPrimary} /> : <Text style={styles.buttonText}>Đăng nhập</Text>}
+          {busy ? <ActivityIndicator color={c.onPrimary} /> : <Text style={styles.buttonText}>Sign in</Text>}
         </Pressable>
         <Pressable onPress={forgot} disabled={busy} hitSlop={8} style={{ alignSelf: "center", padding: 8 }}>
-          <Text style={{ color: c.primary, fontWeight: "600" }}>Quên mật khẩu?</Text>
+          <Text style={{ color: c.primary, fontWeight: "600" }}>Forgot password?</Text>
         </Pressable>
       </View>
     </SafeAreaView>

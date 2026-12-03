@@ -30,7 +30,7 @@ export function daysBetween(from: DateString, to: DateString): number {
   return Math.round((utcOf(to) - utcOf(from)) / 86_400_000);
 }
 
-const dayLabel = new Intl.DateTimeFormat("vi-VN", {
+const dayLabel = new Intl.DateTimeFormat("en-GB", {
   timeZone: "UTC",
   weekday: "long",
   day: "2-digit",
@@ -38,13 +38,13 @@ const dayLabel = new Intl.DateTimeFormat("vi-VN", {
   year: "numeric",
 });
 
-/** "Thứ Hai, 01/12/2026" */
+/** "Monday 01/12/2026" */
 export function formatDayVN(date: DateString): string {
   const s = dayLabel.format(utcOf(date));
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
-const timeLabel = new Intl.DateTimeFormat("vi-VN", {
+const timeLabel = new Intl.DateTimeFormat("en-GB", {
   timeZone: TIME_ZONE,
   hour: "2-digit",
   minute: "2-digit",

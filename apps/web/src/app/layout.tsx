@@ -13,7 +13,7 @@ const inter = Inter({
 
 export const metadata: Metadata = {
   title: "Notebook",
-  description: "Sổ ghi log hằng ngày: task, nhật ký và review",
+  description: "Daily log notebook: tasks, log and review",
   robots: { index: false, follow: false },
 };
 
@@ -40,7 +40,7 @@ const themeScript = `
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="vi" className={inter.variable} suppressHydrationWarning>
+    <html lang="en" className={inter.variable} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>

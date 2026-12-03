@@ -90,7 +90,7 @@ const optimistic: { [K in MutationName]: (v: Vars[K]) => void } = {
   "task.update": ({ date, id, patch }) =>
     edit(date, (d) => ({
       ...d,
-      tasks: d.tasks.map((t) =>
+      tasks: (patch.planned_for && patch.planned_for !== date ? d.tasks.filter((t) => t.id !== id) : d.tasks).map((t) =>
         t.id === id
           ? {
               ...t,
@@ -119,7 +119,12 @@ for (const name of Object.keys(run) as MutationName[]) {
     },
     onSettled: (_data, _err, v: { date: DateString }) => {
       // Chỉ tải lại khi không còn thao tác nào đang chờ, tránh ghi đè trạng thái lạc quan.
-      if (queryClient.isMutating() <= 1) queryClient.invalidateQueries({ queryKey: dayKey(v.date) });
+      if (queryClient.isMutating() <= 1) {
+        queryClient.invalidateQueries({ queryKey: dayKey(v.date) });
+        // Task dời sang ngày khác: tải lại cả ngày đích
+        const moved = (v as { patch?: { planned_for?: DateString } }).patch?.planned_for;
+        if (moved && moved !== v.date) queryClient.invalidateQueries({ queryKey: dayKey(moved) });
+      }
     },
   });
 }

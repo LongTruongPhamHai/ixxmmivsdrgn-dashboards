@@ -1,5 +1,6 @@
 "use client";
 
+import { AndroidDownload } from "@/components/android-download";
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { KeyRound, Mail } from "lucide-react";
@@ -30,7 +31,7 @@ export default function LoginPage() {
       });
       setLoading(false);
       if (error) setError(error.message);
-      else setNotice("Đã gửi email. Mở link trong email để đặt mật khẩu mới.");
+      else setNotice("Email sent. Open the link in it to set a new password.");
       return;
     }
 
@@ -67,8 +68,8 @@ export default function LoginPage() {
             <h1 className="text-xl font-bold text-foreground tracking-tight">Notebook</h1>
             <p className="text-muted-foreground text-xs font-medium mt-1">
               {mode === "forgot"
-                ? "Nhập email để nhận link đặt lại mật khẩu"
-                : "Đăng nhập để ghi log hôm nay"}
+                ? "Enter your email to get a password reset link"
+                : "Sign in to log today"}
             </p>
           </div>
         </div>
@@ -107,14 +108,14 @@ export default function LoginPage() {
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
               <label htmlFor="password" className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
-                Mật khẩu
+                Password
               </label>
               <button
                 type="button"
                 onClick={() => switchMode("forgot")}
                 className="text-xs font-semibold text-primary hover:underline"
               >
-                Quên mật khẩu?
+                Forgot password?
               </button>
             </div>
             <div className="relative">
@@ -140,9 +141,9 @@ export default function LoginPage() {
             {loading ? (
               <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary-foreground border-t-transparent" />
             ) : mode === "forgot" ? (
-              "Gửi link đặt lại"
+              "Send reset link"
             ) : (
-              "Đăng nhập"
+              "Sign in"
             )}
           </button>
         </form>
@@ -153,9 +154,11 @@ export default function LoginPage() {
             onClick={() => switchMode("signin")}
             className="w-full text-center text-xs font-semibold text-muted-foreground hover:text-foreground"
           >
-            ← Quay lại đăng nhập
+            ← Back to sign in
           </button>
         )}
+
+        {mode !== "forgot" && <AndroidDownload compact />}
       </div>
     </div>
   );

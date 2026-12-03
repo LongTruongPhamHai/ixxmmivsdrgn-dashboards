@@ -9,7 +9,9 @@
     "dev": "npm run dev -w apps/web",
     "build": "npm run build -w apps/web",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "mobile": "npm run start -w apps/mobile"
+    "mobile": "npm run start -w apps/mobile",
+    "publish:apk": "node scripts/publish-apk.mjs",
+    "build:apk": "cd apps/mobile && npx eas-cli@latest build -p android --profile apk"
   },
   "overrides": {
     "react": "19.3.0",

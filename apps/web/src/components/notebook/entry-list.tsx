@@ -1,8 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Trash2 } from "lucide-react";
 import { addEntry, deleteEntry, formatTimeVN, updateEntry, type LogEntry } from "@notebook/shared";
+import { Markdown } from "@/components/markdown";
+import { MdToolbar, handleMdKeys } from "@/components/md-toolbar";
 import { supabase } from "@/lib/supabase";
 
 interface Props {
@@ -17,6 +19,8 @@ export function EntryList({ entries, editable, onEntriesChange, onError }: Props
   const [text, setText] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editText, setEditText] = useState("");
+  const newRef = useRef<HTMLTextAreaElement>(null);
+  const editRef = useRef<HTMLTextAreaElement>(null);
 
   const fail = (e: unknown) => onError(e instanceof Error ? e.message : String(e));
 
@@ -60,7 +64,7 @@ export function EntryList({ entries, editable, onEntriesChange, onError }: Props
     <div className="space-y-3">
       {entries.length === 0 && (
         <p className="py-4 text-center text-sm text-muted-foreground">
-          {editable ? "Chưa có dòng log nào hôm nay." : "Ngày này không có log."}
+          {editable ? "No log lines today yet." : "No log on this day."}
         </p>
       )}
 
@@ -73,39 +77,44 @@ export function EntryList({ entries, editable, onEntriesChange, onError }: Props
                 {formatTimeVN(entry.logged_at)}
               </time>
               {editingId === entry.id ? (
+                <div className="flex-1 space-y-1">
+                <MdToolbar target={editRef} onChange={setEditText} />
                 <textarea
+                  ref={editRef}
                   autoFocus
                   rows={2}
                   value={editText}
                   onChange={(e) => setEditText(e.target.value)}
                   onBlur={() => save(entry)}
                   onKeyDown={(e) => {
+                    if (handleMdKeys(e, editRef, setEditText, e.shiftKey)) return;
                     if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                       e.preventDefault();
                       save(entry);
                     }
                     if (e.key === "Escape") setEditingId(null);
                   }}
-                  className="flex-1 resize-none rounded border border-primary bg-transparent px-1 text-sm focus:outline-hidden"
+                  className="w-full resize-none rounded border border-primary bg-transparent px-1 text-sm focus:outline-hidden"
                 />
+                </div>
               ) : (
-                <p
+                <div
                   onClick={() => {
                     if (!editable) return;
                     setEditingId(entry.id);
                     setEditText(entry.text);
                   }}
-                  className={`flex-1 whitespace-pre-wrap text-sm ${editable ? "cursor-text" : ""}`}
+                  className={`min-w-0 flex-1 ${editable ? "cursor-text" : ""}`}
                 >
-                  {entry.text}
-                </p>
+                  <Markdown text={entry.text} className="space-y-1" />
+                </div>
               )}
               {editable && (
                 <button
                   type="button"
                   onClick={() => remove(entry)}
-                  aria-label="Xoá dòng log"
-                  title="Xoá"
+                  aria-label="Delete log line"
+                  title="Delete"
                   className="shrink-0 rounded p-1 text-muted-foreground opacity-0 hover:text-destructive group-hover:opacity-100 focus:opacity-100"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
@@ -117,20 +126,25 @@ export function EntryList({ entries, editable, onEntriesChange, onError }: Props
       </ol>
 
       {editable && (
+        <div className="space-y-1">
+        <MdToolbar target={newRef} onChange={setText} />
         <textarea
+          ref={newRef}
           rows={2}
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
+            if (handleMdKeys(e, newRef, setText, e.shiftKey)) return;
             if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();
               create();
             }
           }}
-          placeholder="Đang làm gì? Enter để lưu, Shift+Enter xuống dòng"
-          aria-label="Thêm dòng log"
+          placeholder="What are you doing? Markdown works. Enter to save, Shift+Enter for a new line"
+          aria-label="Add log line"
           className="w-full resize-none rounded-lg border border-border bg-muted/20 px-3 py-2 text-sm placeholder:text-muted-foreground/60 focus:outline-hidden focus:ring-2 focus:ring-primary/20 focus:border-primary"
         />
+        </div>
       )}
     </div>
   );

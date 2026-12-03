@@ -2,8 +2,9 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { formatDayVN, getPeriodNotes, getSummary, type PeriodNote, type Summary } from "@notebook/shared";
+import { chartBars, formatDayVN, getSummary, type Summary } from "@notebook/shared";
 import { Markdown } from "@/components/markdown";
+import { PeriodNotes } from "@/components/period-notes";
 import { AppShell } from "@/components/app-shell";
 import { supabase } from "@/lib/supabase";
 
@@ -15,10 +16,17 @@ export default function SummaryPage() {
   );
 }
 
-const RANGES = [7, 30] as const;
+const RANGES = [
+  { days: 7, label: "7 days" },
+  { days: 30, label: "30 days" },
+  { days: 90, label: "3 months" },
+  { days: 180, label: "6 months" },
+  { days: 365, label: "1 year" },
+] as const;
+type Range = (typeof RANGES)[number]["days"];
 
 function SummaryView() {
-  const [range, setRange] = useState<(typeof RANGES)[number]>(7);
+  const [range, setRange] = useState<Range>(7);
   const [data, setData] = useState<Summary | null>(null);
   const [error, setError] = useState("");
 
@@ -38,13 +46,13 @@ function SummaryView() {
     <main className="mx-auto max-w-5xl space-y-6 p-4 sm:p-6">
       <header className="flex flex-wrap items-center gap-3">
         <div className="flex-1">
-          <h1 className="text-xl font-bold tracking-tight">Tổng kết</h1>
+          <h1 className="text-xl font-bold tracking-tight">Summary</h1>
           <p className="text-xs text-muted-foreground">
             {data ? `${formatDayVN(data.from)} → ${formatDayVN(data.to)}` : " "}
           </p>
         </div>
         <div className="flex rounded-lg border border-border p-0.5">
-          {RANGES.map((r) => (
+          {RANGES.map(({ days: r, label }) => (
             <button
               key={r}
               type="button"
@@ -53,7 +61,7 @@ function SummaryView() {
                 range === r ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
               }`}
             >
-              {r} ngày
+              {label}
             </button>
           ))}
         </div>
@@ -66,29 +74,29 @@ function SummaryView() {
       )}
 
       {loading ? (
-        !error && <p className="py-12 text-center text-sm text-muted-foreground">Đang tải…</p>
+        !error && <p className="py-12 text-center text-sm text-muted-foreground">Loading…</p>
       ) : (
         <>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-            <Stat label="Task xong" value={data.totals.done} />
-            <Stat label="Dòng log" value={data.totals.entries} />
-            <Stat label="Ngày đã review" value={`${data.totals.reviewedDays}/${range}`} />
-            <Stat label="Chuỗi ngày ghi" value={`${data.totals.streak} ngày`} />
-            <Stat label="Ngày có ghi" value={`${data.totals.activeDays}/${range}`} />
+            <Stat label="Tasks done" value={data.totals.done} />
+            <Stat label="Log lines" value={data.totals.entries} />
+            <Stat label="Days reviewed" value={`${data.totals.reviewedDays}/${range}`} />
+            <Stat label="Streak" value={`${data.totals.streak} days`} />
+            <Stat label="Active days" value={`${data.totals.activeDays}/${range}`} />
           </div>
 
-          <Card title="Task xong mỗi ngày">
+          <Card title={range > 60 ? "Tasks done per week" : "Tasks done per day"}>
             <DoneChart data={data} />
           </Card>
 
           {data.carried.length > 0 && (
-            <Card title="Task bị dời nhiều nhất">
+            <Card title="Most carried tasks">
               <ul className="divide-y divide-border">
                 {data.carried.map((t) => (
                   <li key={t.id} className="flex items-center gap-3 py-2 text-sm">
                     <span className="flex-1">{t.title}</span>
                     <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-semibold text-amber-600 dark:text-amber-400">
-                      dời {t.carry_count} lần
+                      carried {t.carry_count}×
                     </span>
                   </li>
                 ))}
@@ -96,9 +104,9 @@ function SummaryView() {
             </Card>
           )}
 
-          <Card title="Lịch sử review">
+          <Card title="Review history">
             {data.reviews.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Chưa có review nào trong khoảng này.</p>
+              <p className="text-sm text-muted-foreground">No reviews in this range.</p>
             ) : (
               <div className="space-y-3">
                 {data.reviews.map((r) => (
@@ -108,7 +116,9 @@ function SummaryView() {
                     className="block rounded-xl border border-border p-3 transition-colors hover:bg-muted/50"
                   >
                     <div className="mb-1 text-sm font-bold">{formatDayVN(r.date)}</div>
-                    <p className="line-clamp-6 whitespace-pre-wrap text-sm">{r.review}</p>
+                    <div className="line-clamp-6 text-sm">
+                      <Markdown text={r.review ?? ""} className="space-y-1" />
+                    </div>
                   </Link>
                 ))}
               </div>
@@ -141,83 +151,65 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
 }
 
 function DoneChart({ data }: { data: Summary }) {
-  const max = Math.max(1, ...data.days.map((d) => Math.max(d.done, d.planned)));
-  const dense = data.days.length > 10;
+  const bars = chartBars(data.days);
+  const max = Math.max(1, ...bars.map((b) => Math.max(b.done, b.planned)));
+  const weekly = bars[0] && bars[0].from !== bars[0].to;
+  const step = bars.length > 31 ? 8 : bars.length > 10 ? 5 : 1;
+  const label = (b: (typeof bars)[number]) => (weekly ? `${shortDay(b.from)} → ${shortDay(b.to)}` : formatDayVN(b.from));
   return (
     <div>
       <div className="flex h-40 items-end gap-1">
-        {data.days.map((d) => (
-          <Link
-            key={d.date}
-            href={`/?date=${d.date}`}
-            title={`${formatDayVN(d.date)}: ${d.done} xong · ${d.planned} task · ${d.entries} log`}
-            className="group relative flex h-full flex-1 items-end"
-          >
-            <div
-              className="absolute bottom-0 w-full rounded-t bg-muted"
-              style={{ height: `${(d.planned / max) * 100}%` }}
-            />
-            <div
-              className="relative w-full rounded-t bg-primary transition-opacity group-hover:opacity-80"
-              style={{ height: `${(d.done / max) * 100}%` }}
-            />
-          </Link>
-        ))}
+        {bars.map((b, i) => {
+          // Tooltip bám mép trái/phải ở hai đầu để không bị cắt.
+          const edge = i < 2 ? "left-0" : i > bars.length - 3 ? "right-0" : "left-1/2 -translate-x-1/2";
+          return (
+            <Link
+              key={b.from}
+              href={`/?date=${b.from}`}
+              aria-label={`${label(b)}: ${b.done}/${b.planned} tasks done`}
+              className="group relative flex h-full flex-1 items-end"
+            >
+              <div className="absolute bottom-0 w-full rounded-t bg-muted" style={{ height: `${(b.planned / max) * 100}%` }} />
+              <div
+                className="relative w-full rounded-t bg-primary transition-opacity group-hover:opacity-80"
+                style={{ height: `${(b.done / max) * 100}%` }}
+              />
+              <div
+                role="tooltip"
+                className={`pointer-events-none absolute bottom-full z-10 mb-1 hidden whitespace-nowrap rounded-lg border border-border bg-popover px-2.5 py-1.5 text-xs text-popover-foreground shadow-md group-hover:block group-focus-visible:block ${edge}`}
+              >
+                <div className="font-semibold">{label(b)}</div>
+                <div>
+                  <span className="font-bold tabular-nums">
+                    {b.done}/{b.planned}
+                  </span>{" "}
+                  tasks done
+                  {b.planned > 0 && <span className="text-muted-foreground"> · {Math.round((b.done / b.planned) * 100)}%</span>}
+                </div>
+                <div className="text-muted-foreground">{b.entries} log lines</div>
+              </div>
+            </Link>
+          );
+        })}
       </div>
       <div className="mt-1 flex gap-1">
-        {data.days.map((d, i) => (
-          <span key={d.date} className="flex-1 text-center text-[10px] text-muted-foreground tabular-nums">
-            {!dense || i % 5 === 0 || i === data.days.length - 1 ? d.date.slice(8) : ""}
+        {bars.map((b, i) => (
+          <span key={b.from} className="flex-1 overflow-visible whitespace-nowrap text-center text-[10px] text-muted-foreground tabular-nums">
+            {i % step === 0 || i === bars.length - 1 ? (weekly ? shortDay(b.from) : b.from.slice(8)) : ""}
           </span>
         ))}
       </div>
       <p className="mt-2 text-xs text-muted-foreground">
         <span className="mr-1 inline-block h-2 w-2 rounded-sm bg-primary" />
-        task xong
+        tasks done
         <span className="ml-3 mr-1 inline-block h-2 w-2 rounded-sm bg-muted" />
-        task đang nằm ở ngày đó · bấm cột để mở ngày
+        all tasks · hover for details, click to open {weekly ? "the week" : "the day"}
       </p>
     </div>
   );
 }
 
-/** Tổng kết theo tháng / giai đoạn (nhập từ sổ cũ hoặc viết sau). */
-function PeriodNotes() {
-  const [notes, setNotes] = useState<PeriodNote[] | null>(null);
-  const [open, setOpen] = useState<string | null>(null);
+/** "01/12" từ "2026-12-01". */
+const shortDay = (d: string) => `${d.slice(8)}/${d.slice(5, 7)}`;
 
-  useEffect(() => {
-    getPeriodNotes(supabase)
-      .then(setNotes)
-      .catch(() => setNotes([]));
-  }, []);
-
-  if (!notes?.length) return null;
-  return (
-    <Card title="Tổng kết tháng">
-      <div className="divide-y divide-border">
-        {notes.map((n) => (
-          <div key={n.id} className="py-2">
-            <button
-              type="button"
-              onClick={() => setOpen(open === n.id ? null : n.id)}
-              aria-expanded={open === n.id}
-              className="flex w-full items-center gap-2 text-left"
-            >
-              <span className="flex-1 font-semibold">{n.title}</span>
-              <span className="text-xs text-muted-foreground">
-                {formatDayVN(n.period_start)} → {formatDayVN(n.period_end)}
-              </span>
-              <span className="text-muted-foreground">{open === n.id ? "−" : "+"}</span>
-            </button>
-            {open === n.id && (
-              <div className="pt-3">
-                <Markdown text={n.body} />
-              </div>
-            )}
-          </div>
-        ))}
-      </div>
-    </Card>
-  );
-}
+/** Tổng kết theo tháng / giai đoạn (nhập từ sổ cũ or viết sau). */

@@ -18,7 +18,7 @@ export async function scheduleDailyReview(hour = 21, minute = 30) {
 
   // Android: phải có channel trước thì hộp thoại xin quyền mới hiện.
   await Notifications.setNotificationChannelAsync(CHANNEL, {
-    name: "Nhắc review cuối ngày",
+    name: "End-of-day review reminder",
     importance: Notifications.AndroidImportance.DEFAULT,
   });
 
@@ -27,7 +27,7 @@ export async function scheduleDailyReview(hour = 21, minute = 30) {
 
   await Notifications.cancelAllScheduledNotificationsAsync();
   await Notifications.scheduleNotificationAsync({
-    content: { title: "Viết review hôm nay", body: "Làm được gì, vướng gì, mai làm gì?" },
+    content: { title: "Write today's review", body: "What got done, what got stuck, what is next?" },
     trigger: {
       type: Notifications.SchedulableTriggerInputTypes.DAILY,
       hour,

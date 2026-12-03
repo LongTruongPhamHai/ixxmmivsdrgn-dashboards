@@ -1,9 +1,10 @@
 "use client";
 
-import { useState, type KeyboardEvent } from "react";
-import { Ban, Check, Flag, GripVertical, Play, RotateCcw, Trash2 } from "lucide-react";
+import { useRef, useState, type KeyboardEvent } from "react";
+import { Ban, CalendarClock, Check, Flag, GripVertical, Play, RotateCcw, Trash2 } from "lucide-react";
 import {
   addTask,
+  todayVN,
   daysBetween,
   deleteTask,
   updateTask,
@@ -11,7 +12,10 @@ import {
   type Task,
   type TaskPatch,
   type TaskPriority,
+  orderTasks,
 } from "@notebook/shared";
+import { TaskTitleInput } from "./task-title-input";
+import { InlineMarkdown } from "@/components/markdown";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 
@@ -25,7 +29,10 @@ interface Props {
 }
 
 const nextPriority: Record<TaskPriority, TaskPriority> = { low: "normal", normal: "high", high: "low" };
-const priorityLabel: Record<TaskPriority, string> = { low: "Thấp", normal: "Thường", high: "Cao" };
+/** "01/12" từ "2026-12-01". */
+const shortDay = (d: string) => `${d.slice(8)}/${d.slice(5, 7)}`;
+
+const priorityLabel: Record<TaskPriority, string> = { low: "Low", normal: "Normal", high: "High" };
 
 export function TaskList({ date, tasks, editable, onTasksChange, onError }: Props) {
   const [newTitle, setNewTitle] = useState("");
@@ -48,8 +55,21 @@ export function TaskList({ date, tasks, editable, onTasksChange, onError }: Prop
     }
   };
 
-  const create = async () => {
-    const title = newTitle.trim();
+  /** Dời task sang ngày khác (thường là ngày tương lai). Task chưa từng bị dời thì đổi luôn ngày dự định. */
+  const moveTo = async (task: Task, day: DateString) => {
+    if (!day || day === task.planned_for) return;
+    const before = tasks;
+    onTasksChange(tasks.filter((t) => t.id !== task.id));
+    try {
+      await updateTask(supabase, task.id, { planned_for: day, ...(task.carry_count === 0 ? { original_date: day } : {}) });
+    } catch (e) {
+      onTasksChange(before);
+      fail(e);
+    }
+  };
+
+  const create = async (picked?: string) => {
+    const title = (picked ?? newTitle).trim();
     if (!title) return;
     setNewTitle("");
     try {
@@ -84,8 +104,11 @@ export function TaskList({ date, tasks, editable, onTasksChange, onError }: Prop
     if (e.key === "Escape") setEditingId(null);
   };
 
+  const ordered = orderTasks(tasks);
+
   // Thả task vào vị trí của `target`: sort_order mới nằm giữa hai task kề nhau.
   const drop = (target: Task) => {
+    const tasks = ordered;
     const dragged = tasks.find((t) => t.id === dragId);
     setDragId(null);
     if (!dragged || dragged.id === target.id) return;
@@ -111,27 +134,21 @@ export function TaskList({ date, tasks, editable, onTasksChange, onError }: Prop
   return (
     <div className="space-y-2">
       {editable && (
-        <input
-          value={newTitle}
-          onChange={(e) => setNewTitle(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && !e.nativeEvent.isComposing && create()}
-          placeholder="Thêm task, Enter để lưu"
-          aria-label="Thêm task"
-          className="w-full rounded-lg border border-border bg-muted/20 px-3 py-2 text-sm placeholder:text-muted-foreground/60 focus:outline-hidden focus:ring-2 focus:ring-primary/20 focus:border-primary"
-        />
+        <TaskTitleInput value={newTitle} onChange={setNewTitle} onSubmit={(t) => void create(t)} />
       )}
 
       {tasks.length === 0 && (
         <p className="py-6 text-center text-sm text-muted-foreground">
-          {editable ? "Chưa có task nào." : "Ngày này không có task."}
+          {editable ? "No tasks yet." : "No tasks on this day."}
         </p>
       )}
 
       <ul className="space-y-1">
-        {tasks.map((task) => {
+        {ordered.map((task) => {
           const done = task.status === "done";
           const dropped = task.status === "dropped";
           const carried = task.carry_count > 0 ? daysBetween(task.original_date, task.planned_for) : 0;
+          const moved = !!task.carried_to && !done && !dropped;
 
           return (
             <li
@@ -152,9 +169,9 @@ export function TaskList({ date, tasks, editable, onTasksChange, onError }: Prop
 
               <button
                 type="button"
-                disabled={!editable || dropped}
+                disabled={!editable || dropped || moved}
                 onClick={() => patch(task, { status: done ? "todo" : "done" })}
-                aria-label={done ? "Bỏ đánh dấu xong" : "Đánh dấu xong"}
+                aria-label={done ? "Mark as not done" : "Mark as done"}
                 className={cn(
                   "flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors",
                   done ? "border-primary bg-primary text-primary-foreground" : "border-border hover:border-primary",
@@ -185,31 +202,45 @@ export function TaskList({ date, tasks, editable, onTasksChange, onError }: Prop
                       "block truncate text-sm transition-colors",
                       editable && "cursor-text",
                       (done || dropped) && "text-muted-foreground line-through",
+                      moved && "text-muted-foreground",
                     )}
                   >
-                    {task.title}
+                    <InlineMarkdown text={task.title} />
                   </span>
                 )}
               </div>
 
-              {carried > 0 && !done && (
+              {moved && (
                 <span
-                  title={`Dự định ban đầu: ${task.original_date}`}
+                  title={`Not done here, carried to ${shortDay(task.carried_to!)}`}
+                  className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold text-muted-foreground"
+                >
+                  → moved to {shortDay(task.carried_to!)}
+                </span>
+              )}
+              {carried > 0 && (
+                <span
+                  title={`First planned on ${shortDay(task.original_date)}, ${carried} days late`}
                   className="shrink-0 rounded-full bg-amber-500/10 px-2 py-0.5 text-[11px] font-semibold text-amber-600 dark:text-amber-400"
                 >
-                  ↻ dời {carried} ngày
+                  ↻ from {shortDay(task.original_date)} · {carried}d late
+                </span>
+              )}
+              {task.recurring_id && (
+                <span title="Daily task" className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">
+                  daily
                 </span>
               )}
               {task.status === "doing" && (
-                <span className="shrink-0 text-[11px] font-semibold text-primary">Đang làm</span>
+                <span className="shrink-0 text-[11px] font-semibold text-primary">Doing</span>
               )}
 
               <button
                 type="button"
                 disabled={!editable}
                 onClick={() => patch(task, { priority: nextPriority[task.priority] })}
-                title={`Ưu tiên: ${priorityLabel[task.priority]}`}
-                aria-label={`Ưu tiên ${priorityLabel[task.priority]}, bấm để đổi`}
+                title={`Priority: ${priorityLabel[task.priority]}`}
+                aria-label={`Priority ${priorityLabel[task.priority]}, click to change`}
                 className={cn(
                   "shrink-0 rounded p-1",
                   task.priority === "high" && "text-rose-500",
@@ -224,19 +255,20 @@ export function TaskList({ date, tasks, editable, onTasksChange, onError }: Prop
                 <div className="flex shrink-0 items-center opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
                   {!done && !dropped && (
                     <IconButton
-                      label={task.status === "doing" ? "Thôi làm" : "Đang làm"}
+                      label={task.status === "doing" ? "Stop doing" : "Doing"}
                       onClick={() => patch(task, { status: task.status === "doing" ? "todo" : "doing" })}
                     >
                       <Play className="h-3.5 w-3.5" />
                     </IconButton>
                   )}
                   <IconButton
-                    label={dropped ? "Khôi phục" : "Bỏ task"}
+                    label={dropped ? "Restore" : "Drop task"}
                     onClick={() => patch(task, { status: dropped ? "todo" : "dropped" })}
                   >
                     {dropped ? <RotateCcw className="h-3.5 w-3.5" /> : <Ban className="h-3.5 w-3.5" />}
                   </IconButton>
-                  <IconButton label="Xoá" onClick={() => remove(task)} danger>
+                  {!done && !dropped && <MoveButton onPick={(d) => moveTo(task, d)} />}
+                  <IconButton label="Delete" onClick={() => remove(task)} danger>
                     <Trash2 className="h-3.5 w-3.5" />
                   </IconButton>
                 </div>
@@ -246,6 +278,36 @@ export function TaskList({ date, tasks, editable, onTasksChange, onError }: Prop
         })}
       </ul>
     </div>
+  );
+}
+
+/** Nút lịch: mở bộ chọn ngày, chọn xong thì dời task sang ngày đó. */
+function MoveButton({ onPick }: { onPick: (date: DateString) => void }) {
+  const ref = useRef<HTMLInputElement>(null);
+  return (
+    <span className="relative">
+      <IconButton
+        label="Move to another day"
+        onClick={() => {
+          const el = ref.current;
+          if (!el) return;
+          el.value = "";
+          if (typeof el.showPicker === "function") el.showPicker();
+          else el.click();
+        }}
+      >
+        <CalendarClock className="h-3.5 w-3.5" />
+      </IconButton>
+      <input
+        ref={ref}
+        type="date"
+        min={todayVN()}
+        tabIndex={-1}
+        aria-hidden
+        onChange={(e) => onPick(e.target.value)}
+        className="pointer-events-none absolute bottom-0 right-0 h-0 w-0 opacity-0"
+      />
+    </span>
   );
 }
 

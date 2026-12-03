@@ -3,17 +3,26 @@ import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, T
 import { router } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useQuery } from "@tanstack/react-query";
-import { formatDayVN, getPeriodNotes, getSummary, type Summary } from "@notebook/shared";
+import { chartBars, formatDayVN, getSummary, type Summary } from "@notebook/shared";
 import { supabase } from "@/lib/supabase";
 import { useColors, type Colors } from "@/lib/theme";
+import { Markdown } from "@/components/markdown";
+import { PeriodNotes } from "@/components/period-notes";
 
-const RANGES = [7, 30] as const;
+const RANGES = [
+  { days: 7, label: "7d" },
+  { days: 30, label: "30d" },
+  { days: 90, label: "3m" },
+  { days: 180, label: "6m" },
+  { days: 365, label: "1y" },
+] as const;
+type Range = (typeof RANGES)[number]["days"];
 
 const openDay = (date: string) => router.navigate({ pathname: "/", params: { date } });
 
 export default function SummaryScreen() {
   const c = useColors();
-  const [range, setRange] = useState<(typeof RANGES)[number]>(7);
+  const [range, setRange] = useState<Range>(7);
   const { data, error, isLoading, isRefetching, refetch } = useQuery({
     queryKey: ["summary", range],
     queryFn: () => getSummary(supabase, range),
@@ -23,7 +32,7 @@ export default function SummaryScreen() {
     <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: c.bg }}>
       <View style={[styles.header, { borderBottomColor: c.border }]}>
         <View style={{ flex: 1 }}>
-          <Text style={[styles.title, { color: c.text }]}>Tổng kết</Text>
+          <Text style={[styles.title, { color: c.text }]}>Summary</Text>
           {data && (
             <Text style={{ color: c.subtle, fontSize: 12 }}>
               {formatDayVN(data.from)} → {formatDayVN(data.to)}
@@ -31,14 +40,14 @@ export default function SummaryScreen() {
           )}
         </View>
         <View style={[styles.segment, { borderColor: c.border }]}>
-          {RANGES.map((r) => (
+          {RANGES.map(({ days: r, label }) => (
             <Pressable
               key={r}
               onPress={() => setRange(r)}
               style={[styles.segBtn, range === r && { backgroundColor: c.primary }]}
             >
               <Text style={{ color: range === r ? c.onPrimary : c.subtle, fontWeight: "600", fontSize: 12 }}>
-                {r} ngày
+                {label}
               </Text>
             </Pressable>
           ))}
@@ -51,7 +60,7 @@ export default function SummaryScreen() {
       >
         {error && !data && <Text style={{ color: c.danger }}>{error.message}</Text>}
         {isLoading && <ActivityIndicator style={{ marginTop: 40 }} />}
-        {data && <Body data={data} range={range} c={c} />}
+        {data && <Body key={range} data={data} range={range} c={c} />}
         <PeriodNotes c={c} />
       </ScrollView>
     </SafeAreaView>
@@ -60,54 +69,90 @@ export default function SummaryScreen() {
 
 function Body({ data, range, c }: { data: Summary; range: number; c: Colors }) {
   const t = data.totals;
-  const max = Math.max(1, ...data.days.map((d) => Math.max(d.done, d.planned)));
-  const dense = data.days.length > 10;
+  const bars = chartBars(data.days);
+  const max = Math.max(1, ...bars.map((b) => Math.max(b.done, b.planned)));
+  const weekly = bars[0] && bars[0].from !== bars[0].to;
+  const step = bars.length > 10 ? 5 : 1;
+  const [selected, setSelected] = useState<string | null>(null);
+  const sel = bars.find((b) => b.from === selected) ?? null;
+  const label = (b: (typeof bars)[number]) => (weekly ? `${shortDay(b.from)} → ${shortDay(b.to)}` : formatDayVN(b.from));
 
   return (
     <>
       <View style={styles.stats}>
-        <Stat c={c} label="Task xong" value={t.done} />
-        <Stat c={c} label="Dòng log" value={t.entries} />
-        <Stat c={c} label="Đã review" value={`${t.reviewedDays}/${range}`} />
-        <Stat c={c} label="Chuỗi ngày ghi" value={t.streak} />
-        <Stat c={c} label="Ngày có ghi" value={`${t.activeDays}/${range}`} />
+        <Stat c={c} label="Tasks done" value={t.done} />
+        <Stat c={c} label="Log lines" value={t.entries} />
+        <Stat c={c} label="Reviewed" value={`${t.reviewedDays}/${range}`} />
+        <Stat c={c} label="Streak" value={t.streak} />
+        <Stat c={c} label="Active days" value={`${t.activeDays}/${range}`} />
       </View>
 
-      <Card c={c} title="Task xong mỗi ngày">
+      <Card c={c} title={weekly ? "Tasks done per week" : "Tasks done per day"}>
+        {/* Điện thoại không có hover: chạm một cột để xem số liệu, chạm lại để mở ngày. */}
+        <View style={styles.row}>
+          <Text style={{ flex: 1, color: c.text, fontSize: 12 }}>
+            {sel ? (
+              <>
+                <Text style={{ fontWeight: "700" }}>{label(sel)}</Text>
+                {`  ${sel.done}/${sel.planned} tasks done · ${sel.entries} log lines`}
+              </>
+            ) : (
+              <Text style={{ color: c.subtle }}>Tap a bar to see tasks done</Text>
+            )}
+          </Text>
+          {sel && (
+            <Pressable onPress={() => openDay(sel.from)} hitSlop={8}>
+              <Text style={{ color: c.primary, fontWeight: "600", fontSize: 12 }}>Open ›</Text>
+            </Pressable>
+          )}
+        </View>
         <View style={styles.chart}>
-          {data.days.map((d) => (
-            <Pressable key={d.date} onPress={() => openDay(d.date)} style={styles.barSlot}>
-              <View style={[styles.bar, { height: `${(d.planned / max) * 100}%`, backgroundColor: c.muted }]} />
-              <View style={[styles.bar, { height: `${(d.done / max) * 100}%`, backgroundColor: c.primary }]} />
+          {bars.map((b) => (
+            <Pressable
+              key={b.from}
+              onPress={() => (sel?.from === b.from ? openDay(b.from) : setSelected(b.from))}
+              style={styles.barSlot}
+            >
+              <View style={[styles.bar, { height: `${(b.planned / max) * 100}%`, backgroundColor: c.muted }]} />
+              <View
+                style={[
+                  styles.bar,
+                  {
+                    height: `${(b.done / max) * 100}%`,
+                    backgroundColor: c.primary,
+                    opacity: sel && sel.from !== b.from ? 0.45 : 1,
+                  },
+                ]}
+              />
             </Pressable>
           ))}
         </View>
         <View style={{ flexDirection: "row", gap: 3 }}>
-          {data.days.map((d, i) => (
-            <Text key={d.date} style={{ flex: 1, textAlign: "center", fontSize: 9, color: c.subtle }}>
-              {!dense || i % 5 === 0 || i === data.days.length - 1 ? d.date.slice(8) : ""}
+          {bars.map((b, i) => (
+            <Text key={b.from} numberOfLines={1} style={{ flex: 1, textAlign: "center", fontSize: 9, color: c.subtle }}>
+              {i % step === 0 || i === bars.length - 1 ? (weekly ? "" : b.from.slice(8)) : ""}
             </Text>
           ))}
         </View>
         <Text style={{ color: c.subtle, fontSize: 11 }}>
-          Cột đậm: task xong · cột nhạt: task của ngày đó · chạm để mở ngày
+          Dark bar: tasks done · light bar: all tasks{weekly ? ` · ${shortDay(bars[0].from)} → ${shortDay(data.to)}` : ""}
         </Text>
       </Card>
 
       {data.carried.length > 0 && (
-        <Card c={c} title="Task bị dời nhiều nhất">
+        <Card c={c} title="Most carried tasks">
           {data.carried.map((task) => (
             <View key={task.id} style={styles.row}>
               <Text style={{ flex: 1, color: c.text }}>{task.title}</Text>
-              <Text style={[styles.badge, { color: c.warn, backgroundColor: c.warnBg }]}>dời {task.carry_count} lần</Text>
+              <Text style={[styles.badge, { color: c.warn, backgroundColor: c.warnBg }]}>carried {task.carry_count}×</Text>
             </View>
           ))}
         </Card>
       )}
 
-      <Card c={c} title="Lịch sử review">
+      <Card c={c} title="Review history">
         {data.reviews.length === 0 ? (
-          <Text style={{ color: c.subtle }}>Chưa có review nào trong khoảng này.</Text>
+          <Text style={{ color: c.subtle }}>No reviews in this range.</Text>
         ) : (
           data.reviews.map((r) => (
             <Pressable
@@ -119,9 +164,9 @@ function Body({ data, range, c }: { data: Summary; range: number; c: Colors }) {
               ]}
             >
               <Text style={{ color: c.text, fontWeight: "700" }}>{formatDayVN(r.date)}</Text>
-              <Text style={{ color: c.text }} numberOfLines={6}>
-                {r.review}
-              </Text>
+              <View style={{ maxHeight: 140, overflow: "hidden" }}>
+                <Markdown text={r.review ?? ""} c={c} style={{ fontSize: 14 }} />
+              </View>
             </Pressable>
           ))
         )}
@@ -129,6 +174,9 @@ function Body({ data, range, c }: { data: Summary; range: number; c: Colors }) {
     </>
   );
 }
+
+/** "01/12" từ "2026-12-01". */
+const shortDay = (d: string) => `${d.slice(8)}/${d.slice(5, 7)}`;
 
 function Stat({ c, label, value }: { c: Colors; label: string; value: ReactNode }) {
   return (
@@ -148,40 +196,6 @@ function Card({ c, title, children }: { c: Colors; title: string; children: Reac
   );
 }
 
-// Tổng kết tháng: hiện dạng chữ, bỏ ký hiệu markdown cho dễ đọc trên điện thoại.
-function PeriodNotes({ c }: { c: Colors }) {
-  const { data } = useQuery({ queryKey: ["period-notes"], queryFn: () => getPeriodNotes(supabase) });
-  const [open, setOpen] = useState<string | null>(null);
-  if (!data?.length) return null;
-  return (
-    <Card c={c} title="Tổng kết tháng">
-      {data.map((n) => (
-        <View key={n.id} style={{ gap: 6 }}>
-          <Pressable onPress={() => setOpen(open === n.id ? null : n.id)} style={styles.row}>
-            <Text style={{ flex: 1, color: c.text, fontWeight: "700" }}>{n.title}</Text>
-            <Text style={{ color: c.subtle }}>{open === n.id ? "−" : "+"}</Text>
-          </Pressable>
-          {open === n.id &&
-            n.body.split(/\r?\n/).map((line, i) => {
-              if (!line.trim() || /^\|[\s-|]+\|$/.test(line.trim())) return null;
-              const heading = line.startsWith("## ");
-              const text = heading
-                ? line.slice(3)
-                : line.trim().startsWith("|")
-                  ? line.trim().replace(/^\||\|$/g, "").split("|").map((s) => s.trim()).join("  ·  ")
-                  : line.replace(/^(\s*)- /, (_m, sp: string) => `${sp}• `);
-              return (
-                <Text key={i} style={{ color: heading ? c.subtle : c.text, fontWeight: heading ? "700" : "400", marginTop: heading ? 6 : 0 }}>
-                  {text}
-                </Text>
-              );
-            })}
-        </View>
-      ))}
-    </Card>
-  );
-}
-
 const styles = StyleSheet.create({
   header: {
     flexDirection: "row",
@@ -193,7 +207,7 @@ const styles = StyleSheet.create({
   },
   title: { fontSize: 18, fontWeight: "700" },
   segment: { flexDirection: "row", borderWidth: 1, borderRadius: 10, padding: 2 },
-  segBtn: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8 },
+  segBtn: { paddingHorizontal: 8, paddingVertical: 5, borderRadius: 8 },
   content: { padding: 16, gap: 16, paddingBottom: 40 },
   stats: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   stat: { flexGrow: 1, flexBasis: "30%", borderWidth: 1, borderRadius: 14, padding: 12 },

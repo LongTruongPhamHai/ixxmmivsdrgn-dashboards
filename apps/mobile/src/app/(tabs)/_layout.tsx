@@ -26,9 +26,9 @@ export default function TabsLayout() {
         sceneStyle: { backgroundColor: c.bg },
       }}
     >
-      <Tabs.Screen name="index" options={{ title: "Hôm nay", tabBarIcon: icon("✎") }} />
-      <Tabs.Screen name="summary" options={{ title: "Tổng kết", tabBarIcon: icon("▤") }} />
-      <Tabs.Screen name="profile" options={{ title: "Hồ sơ", tabBarIcon: icon("◉") }} />
+      <Tabs.Screen name="index" options={{ title: "Today", tabBarIcon: icon("✎") }} />
+      <Tabs.Screen name="summary" options={{ title: "Summary", tabBarIcon: icon("▤") }} />
+      <Tabs.Screen name="profile" options={{ title: "Profile", tabBarIcon: icon("◉") }} />
     </Tabs>
   );
 }

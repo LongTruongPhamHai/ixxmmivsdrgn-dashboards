@@ -20,6 +20,7 @@ import { useDayQuery, useNotebook } from "@/lib/use-notebook";
 import { TaskSection } from "@/components/tasks";
 import { EntrySection } from "@/components/entries";
 import { ReviewSection } from "@/components/review";
+import { DailyTasks, TaskSearch } from "@/components/daily-tasks";
 
 export default function Today() {
   // Mở từ Tổng kết: ?date=YYYY-MM-DD
@@ -44,6 +45,7 @@ function Notebook({ initialDate }: { initialDate?: string }) {
   const api = useNotebook(date);
   const online = useOnline();
   const pending = useIsMutating();
+  const [dailyOpen, setDailyOpen] = useState(false);
 
   const isToday = date === today;
   const isPast = date < today;
@@ -60,17 +62,25 @@ function Notebook({ initialDate }: { initialDate?: string }) {
               {formatDayVN(date)}
             </Text>
             <Text style={{ color: c.subtle, fontSize: 12 }}>
-              {isToday ? "Hôm nay" : isPast ? "Đã qua · chỉ xem · chạm để về hôm nay" : "Sắp tới · chạm để về hôm nay"}
-              {active.length > 0 ? ` · ${done}/${active.length} xong` : ""}
+              {isToday ? "Today" : isPast ? "Past · read only · tap for today" : "Upcoming · tap for today"}
+              {active.length > 0 ? ` · ${done}/${active.length} done` : ""}
             </Text>
           </Pressable>
           <NavButton c={c} label="›" onPress={() => setDate(addDays(date, 1))} />
+          <Pressable
+            onPress={() => setDailyOpen((o) => !o)}
+            hitSlop={8}
+            accessibilityLabel="Daily tasks"
+            style={[styles.nav, { borderColor: dailyOpen ? c.primary : c.border, backgroundColor: dailyOpen ? c.muted : "transparent" }]}
+          >
+            <Text style={{ color: dailyOpen ? c.primary : c.text, fontSize: 18 }}>⟳</Text>
+          </Pressable>
         </View>
 
         {(!online || pending > 0) && (
           <Text style={[styles.status, { backgroundColor: c.warnBg, color: c.warn }]}>
-            {!online ? "Đang offline · " : ""}
-            {pending > 0 ? `${pending} thao tác chờ đồng bộ` : "thao tác sẽ được gửi khi có mạng"}
+            {!online ? "Offline · " : ""}
+            {pending > 0 ? `${pending} changes waiting to sync` : "changes will sync when online"}
           </Text>
         )}
 
@@ -79,6 +89,23 @@ function Notebook({ initialDate }: { initialDate?: string }) {
           keyboardShouldPersistTaps="handled"
           refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} />}
         >
+          <TaskSearch c={c} onPick={setDate} />
+
+          {dailyOpen && (
+            <View style={[styles.section, { backgroundColor: c.card, borderColor: c.primary }]}>
+              <View style={{ flexDirection: "row", alignItems: "center" }}>
+                <Text style={[styles.sectionTitle, { color: c.subtle, flex: 1 }]}>Daily tasks</Text>
+                <Pressable hitSlop={10} onPress={() => setDailyOpen(false)}>
+                  <Text style={{ color: c.subtle, fontSize: 16 }}>✕</Text>
+                </Pressable>
+              </View>
+              <Text style={{ color: c.subtle, fontSize: 12 }}>
+                Added to TODO automatically on the chosen days. Unfinished ones are not carried over.
+              </Text>
+              <DailyTasks c={c} />
+            </View>
+          )}
+
           {active.length > 0 && (
             <View style={[styles.progress, { backgroundColor: c.muted }]}>
               <View style={{ width: `${(done / active.length) * 100}%`, height: "100%", backgroundColor: c.primary, borderRadius: 99 }} />
@@ -126,7 +153,7 @@ function NavButton({ c, label, onPress }: { c: Colors; label: string; onPress: (
     <Pressable
       onPress={onPress}
       hitSlop={8}
-      accessibilityLabel={label === "‹" ? "Ngày trước" : "Ngày sau"}
+      accessibilityLabel={label === "‹" ? "Previous day" : "Next day"}
       style={({ pressed }) => [styles.nav, { borderColor: c.border, backgroundColor: pressed ? c.muted : "transparent" }]}
     >
       <Text style={{ color: c.text, fontSize: 22, lineHeight: 24 }}>{label}</Text>

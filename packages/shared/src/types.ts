@@ -15,6 +15,12 @@ export interface Task {
   planned_for: DateString;
   original_date: DateString;
   carry_count: number;
+  /** Bản này đã được chép sang ngày nào (task chưa xong, bị dời). */
+  carried_to?: DateString | null;
+  /** Bản này được chép từ task nào của ngày trước. */
+  carried_from?: string | null;
+  /** Bản của một task hằng ngày (recurring_tasks.id). */
+  recurring_id?: string | null;
   completed_at: string | null;
   sort_order: number;
   created_at: string;
@@ -66,4 +72,19 @@ export interface DayView {
   log: DailyLog | null;
   tasks: Task[];
   entries: LogEntry[];
+}
+
+/** Task hằng ngày: mỗi ngày (theo thứ trong tuần) tự tạo một bản task. */
+export interface RecurringTask {
+  id: string;
+  user_id: string;
+  title: string;
+  priority: TaskPriority;
+  /** ISO: 1 = Monday … 7 = Sunday */
+  weekdays: number[];
+  active: boolean;
+  sort_order: number;
+  created_at: string;
+  updated_at: string;
+  deleted_at: string | null;
 }

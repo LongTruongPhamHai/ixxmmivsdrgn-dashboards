@@ -1,7 +1,17 @@
 import { useState, type ReactNode } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { PIN_LENGTH, checkPin, isValidPin, pinExpiresAt, setPin } from "@notebook/shared";
+import { useQuery } from "@tanstack/react-query";
+import {
+  APP_VERSION,
+  PIN_LENGTH,
+  checkPin,
+  compareVersions,
+  getLatestRelease,
+  isValidPin,
+  pinExpiresAt,
+  setPin,
+} from "@notebook/shared";
 import { sha256 } from "@/components/pin-gate";
 import { useAuth } from "@/lib/auth";
 import { queryClient } from "@/lib/query";
@@ -22,17 +32,17 @@ export default function ProfileScreen() {
     <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: c.bg }}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <View>
-          <Text style={[styles.title, { color: c.text }]}>Hồ sơ</Text>
+          <Text style={[styles.title, { color: c.text }]}>Profile</Text>
           <Text style={{ color: c.subtle }}>{session.user.email}</Text>
         </View>
 
-        <Card c={c} title="Mật khẩu">
+        <Card c={c} title="Password">
           <PasswordForm c={c} />
         </Card>
-        <Card c={c} title="Mã PIN">
+        <Card c={c} title="PIN">
           <PinForm c={c} uid={session.user.id} />
         </Card>
-        <Card c={c} title="Giao diện">
+        <Card c={c} title="Appearance">
           <ThemePicker c={c} />
         </Card>
 
@@ -40,10 +50,35 @@ export default function ProfileScreen() {
           onPress={signOut}
           style={({ pressed }) => [styles.signOut, { borderColor: c.danger, opacity: pressed ? 0.6 : 1 }]}
         >
-          <Text style={{ color: c.danger, fontWeight: "600" }}>Đăng xuất</Text>
+          <Text style={{ color: c.danger, fontWeight: "600" }}>Sign out</Text>
         </Pressable>
+
+        <AppVersion c={c} />
       </ScrollView>
     </SafeAreaView>
+  );
+}
+
+/** Version đang chạy, và nút cập nhật khi đã có APK mới hơn trên web. */
+function AppVersion({ c }: { c: Colors }) {
+  const { data: latest } = useQuery({
+    queryKey: ["latest-release"],
+    queryFn: () => getLatestRelease(process.env.EXPO_PUBLIC_SUPABASE_URL ?? ""),
+    staleTime: 1000 * 60 * 60,
+  });
+  const newer = latest && compareVersions(latest.version, APP_VERSION) > 0 ? latest : null;
+  return (
+    <View style={{ alignItems: "center", gap: 8 }}>
+      {newer && (
+        <Pressable
+          onPress={() => void Linking.openURL(newer.url)}
+          style={({ pressed }) => [styles.signOut, { borderColor: c.primary, alignSelf: "stretch", opacity: pressed ? 0.6 : 1 }]}
+        >
+          <Text style={{ color: c.primary, fontWeight: "700" }}>Update to v{newer.version}</Text>
+        </Pressable>
+      )}
+      <Text style={{ color: c.subtle, fontSize: 12 }}>Notebook app v{APP_VERSION}</Text>
+    </View>
   );
 }
 
@@ -69,7 +104,7 @@ function Button({ c, label, busy, onPress }: { c: Colors; label: string; busy: b
       disabled={busy}
       style={({ pressed }) => [styles.button, { backgroundColor: c.primary, opacity: pressed || busy ? 0.7 : 1 }]}
     >
-      <Text style={{ color: c.onPrimary, fontWeight: "700" }}>{busy ? "Đang lưu…" : label}</Text>
+      <Text style={{ color: c.onPrimary, fontWeight: "700" }}>{busy ? "Saving…" : label}</Text>
     </Pressable>
   );
 }
@@ -85,23 +120,23 @@ function PasswordForm({ c }: { c: Colors }) {
   const submit = async () => {
     setError("");
     setOk("");
-    if (password.length < 6) return setError("Mật khẩu cần ít nhất 6 ký tự.");
-    if (password !== confirm) return setError("Hai mật khẩu không khớp.");
+    if (password.length < 6) return setError("Password must be at least 6 characters.");
+    if (password !== confirm) return setError("Passwords do not match.");
     setBusy(true);
     const { error } = await supabase.auth.updateUser({ password });
     setBusy(false);
     if (error) return setError(error.message);
     setPassword("");
     setConfirm("");
-    setOk("Đã đổi mật khẩu.");
+    setOk("Password changed.");
   };
 
   return (
     <>
-      <TextInput style={input} placeholder="Mật khẩu mới" placeholderTextColor={c.subtle} secureTextEntry value={password} onChangeText={setPassword} />
-      <TextInput style={input} placeholder="Nhập lại mật khẩu mới" placeholderTextColor={c.subtle} secureTextEntry value={confirm} onChangeText={setConfirm} />
+      <TextInput style={input} placeholder="New password" placeholderTextColor={c.subtle} secureTextEntry value={password} onChangeText={setPassword} />
+      <TextInput style={input} placeholder="Confirm new password" placeholderTextColor={c.subtle} secureTextEntry value={confirm} onChangeText={setConfirm} />
       <Message c={c} error={error} ok={ok} />
-      <Button c={c} label="Đổi mật khẩu" busy={busy} onPress={submit} />
+      <Button c={c} label="Change password" busy={busy} onPress={submit} />
     </>
   );
 }
@@ -109,7 +144,7 @@ function PasswordForm({ c }: { c: Colors }) {
 function formatLeft(ms: number) {
   const h = Math.floor(ms / 3_600_000);
   const m = Math.floor((ms % 3_600_000) / 60_000);
-  return h > 0 ? `${h} giờ ${m} phút` : `${m} phút`;
+  return h > 0 ? `${h} h ${m} min` : `${m} min`;
 }
 
 function PinForm({ c, uid }: { c: Colors; uid: string }) {
@@ -127,43 +162,48 @@ function PinForm({ c, uid }: { c: Colors; uid: string }) {
   const submit = async () => {
     setError("");
     setOk("");
-    if (!isValidPin(newPin)) return setError(`PIN mới phải gồm ${PIN_LENGTH} chữ số.`);
+    if (!isValidPin(newPin)) return setError(`New PIN must be ${PIN_LENGTH} digits.`);
     setBusy(true);
-    const r = await checkPin(uid, oldPin, sha256);
+    const r = await checkPin(supabase, uid, oldPin, sha256);
     if (r.result === "too-many") {
       await supabase.auth.signOut();
       return;
     }
     if (r.result === "wrong") {
       setBusy(false);
-      return setError(`PIN hiện tại không đúng. Còn ${r.left} lần thử.`);
+      return setError(`Current PIN is wrong. ${r.left} tries left.`);
     }
-    await setPin(uid, newPin, sha256);
+    try {
+      await setPin(supabase, uid, newPin, sha256);
+    } catch (e) {
+      setBusy(false);
+      return setError((e as Error).message);
+    }
     setBusy(false);
     setOldPin("");
     setNewPin("");
-    setOk("Đã đổi mã PIN.");
+    setOk("PIN changed.");
   };
 
   return (
     <>
       <Text style={{ color: c.subtle, fontSize: 13 }}>
         {expires && expires > now
-          ? `Còn ${formatLeft(expires - now)} trước khi phải đăng nhập lại bằng mật khẩu.`
-          : "Phiên PIN đã hết hạn."}
+          ? `${formatLeft(expires - now)} left before you must sign in with your password again.`
+          : "PIN session has expired."}
       </Text>
-      <TextInput style={input} placeholder="PIN hiện tại" placeholderTextColor={c.subtle} keyboardType="number-pad" secureTextEntry maxLength={PIN_LENGTH} value={oldPin} onChangeText={digits(setOldPin)} />
-      <TextInput style={input} placeholder="PIN mới" placeholderTextColor={c.subtle} keyboardType="number-pad" secureTextEntry maxLength={PIN_LENGTH} value={newPin} onChangeText={digits(setNewPin)} />
+      <TextInput style={input} placeholder="Current PIN" placeholderTextColor={c.subtle} keyboardType="number-pad" secureTextEntry maxLength={PIN_LENGTH} value={oldPin} onChangeText={digits(setOldPin)} />
+      <TextInput style={input} placeholder="New PIN" placeholderTextColor={c.subtle} keyboardType="number-pad" secureTextEntry maxLength={PIN_LENGTH} value={newPin} onChangeText={digits(setNewPin)} />
       <Message c={c} error={error} ok={ok} />
-      <Button c={c} label="Đổi mã PIN" busy={busy} onPress={submit} />
+      <Button c={c} label="Change PIN" busy={busy} onPress={submit} />
     </>
   );
 }
 
 const THEMES: { value: ThemePref; label: string }[] = [
-  { value: "system", label: "Theo máy" },
-  { value: "light", label: "Sáng" },
-  { value: "dark", label: "Tối" },
+  { value: "system", label: "System" },
+  { value: "light", label: "Light" },
+  { value: "dark", label: "Dark" },
 ];
 
 function ThemePicker({ c }: { c: Colors }) {

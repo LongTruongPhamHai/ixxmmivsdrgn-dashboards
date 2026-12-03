@@ -1,7 +1,8 @@
-import { useState } from "react";
 import { Alert, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { formatTimeVN, type LogEntry } from "@notebook/shared";
 import type { Colors } from "@/lib/theme";
+import { Markdown } from "./markdown";
+import { MdToolbar, useMdInput } from "./md-toolbar";
 import type { useNotebook } from "@/lib/use-notebook";
 
 interface Props {
@@ -12,7 +13,9 @@ interface Props {
 }
 
 export function EntrySection({ entries, editable, api, c }: Props) {
-  const [text, setText] = useState("");
+  const md = useMdInput();
+  const text = md.value;
+  const setText = md.setValue;
 
   const add = () => {
     const t = text.trim();
@@ -22,16 +25,16 @@ export function EntrySection({ entries, editable, api, c }: Props) {
   };
 
   const confirmDelete = (e: LogEntry) =>
-    Alert.alert("Xoá dòng log?", e.text, [
-      { text: "Huỷ", style: "cancel" },
-      { text: "Xoá", style: "destructive", onPress: () => api.deleteEntry(e.id) },
+    Alert.alert("Delete log line?", e.text, [
+      { text: "Cancel", style: "cancel" },
+      { text: "Delete", style: "destructive", onPress: () => api.deleteEntry(e.id) },
     ]);
 
   return (
     <View style={{ gap: 8 }}>
       {entries.length === 0 && (
         <Text style={[styles.empty, { color: c.subtle }]}>
-          {editable ? "Chưa có dòng log nào hôm nay." : "Ngày này không có log."}
+          {editable ? "No log lines today yet." : "No log on this day."}
         </Text>
       )}
 
@@ -45,17 +48,20 @@ export function EntrySection({ entries, editable, api, c }: Props) {
             {formatTimeVN(e.logged_at)}
             {e.id.startsWith("local-") ? " ⏳" : ""}
           </Text>
-          <Text style={[styles.text, { color: c.text }]}>{e.text}</Text>
+          <View style={{ flex: 1 }}>
+            <Markdown text={e.text} c={c} />
+          </View>
         </Pressable>
       ))}
 
       {editable && (
+        <View style={{ gap: 6 }}>
+        <MdToolbar onFormat={md.format} c={c} />
         <View style={{ flexDirection: "row", gap: 8 }}>
           <TextInput
-            value={text}
-            onChangeText={setText}
+            {...md.inputProps}
             multiline
-            placeholder="Đang làm gì?"
+            placeholder="What are you doing? (Markdown works)"
             placeholderTextColor={c.subtle}
             style={[styles.input, { borderColor: c.border, color: c.text, backgroundColor: c.muted }]}
           />
@@ -63,8 +69,9 @@ export function EntrySection({ entries, editable, api, c }: Props) {
             onPress={add}
             style={({ pressed }) => [styles.send, { backgroundColor: c.primary, opacity: pressed ? 0.7 : 1 }]}
           >
-            <Text style={{ color: c.onPrimary, fontWeight: "700" }}>Ghi</Text>
+            <Text style={{ color: c.onPrimary, fontWeight: "700" }}>Add</Text>
           </Pressable>
+        </View>
         </View>
       )}
     </View>

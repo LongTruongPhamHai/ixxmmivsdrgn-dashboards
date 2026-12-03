@@ -3,7 +3,7 @@
     "name": "Notebook",
     "slug": "notebook",
     "scheme": "notebook",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -18,8 +18,11 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "permissions": ["android.permission.SCHEDULE_EXACT_ALARM"],
-      "predictiveBackGestureEnabled": false
+      "permissions": [
+        "android.permission.SCHEDULE_EXACT_ALARM"
+      ],
+      "predictiveBackGestureEnabled": false,
+      "versionCode": 2
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -27,7 +30,12 @@
     "plugins": [
       "expo-router",
       "expo-sqlite",
-      ["expo-notifications", { "defaultChannel": "review" }]
+      [
+        "expo-notifications",
+        {
+          "defaultChannel": "review"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

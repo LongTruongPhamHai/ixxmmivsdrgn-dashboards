@@ -39,8 +39,8 @@ export function PinGate({ children }: { children: ReactNode }) {
     if (loading) return;
     if (!uid || skip) return setScreen("open");
 
-    const evaluate = () => {
-      const status = pinStatus(uid);
+    const evaluate = async () => {
+      const status = await pinStatus(supabase, uid);
       if (status === "expired") {
         sessionStorage.removeItem(unlockedKey(uid));
         void supabase.auth.signOut();
@@ -49,7 +49,7 @@ export function PinGate({ children }: { children: ReactNode }) {
       if (status === "needs-setup") return setScreen("setup");
       setScreen(sessionStorage.getItem(unlockedKey(uid)) ? "open" : "locked");
     };
-    evaluate();
+    void evaluate();
 
     // Đang mở trang mà hết 24 giờ thì cũng đăng xuất.
     const expires = pinExpiresAt(uid);
@@ -71,16 +71,16 @@ export function PinGate({ children }: { children: ReactNode }) {
       mode={screen}
       email={user?.email ?? ""}
       onSetup={async (pin) => {
-        await setPin(uid, pin, sha256);
+        await setPin(supabase, uid, pin, sha256);
         unlock();
       }}
       onCheck={async (pin) => {
-        const r = await checkPin(uid, pin, sha256);
+        const r = await checkPin(supabase, uid, pin, sha256);
         if (r.result === "ok") unlock();
         else if (r.result === "too-many") {
           await supabase.auth.signOut();
-          return "Sai quá nhiều lần. Hãy đăng nhập lại bằng mật khẩu.";
-        } else return `Sai mã PIN. Còn ${r.left} lần thử.`;
+          return "Too many wrong tries. Sign in with your password again.";
+        } else return `Wrong PIN. ${r.left} tries left.`;
       }}
     />
   );
@@ -117,10 +117,17 @@ function PinScreen({
       if (value !== first) {
         setFirst(null);
         setPinValue("");
-        return setError("Hai lần nhập không khớp. Nhập lại từ đầu.");
+        return setError("The two entries do not match. Start over.");
       }
       setBusy(true);
-      await onSetup(value);
+      try {
+        await onSetup(value);
+      } catch (e) {
+        setBusy(false);
+        setFirst(null);
+        setPinValue("");
+        setError(`Could not save PIN: ${(e as Error).message}`);
+      }
       return;
     }
     setBusy(true);
@@ -131,11 +138,11 @@ function PinScreen({
   };
 
   const title =
-    mode === "locked" ? "Nhập mã PIN" : first === null ? "Tạo mã PIN 6 số" : "Nhập lại mã PIN";
+    mode === "locked" ? "Enter PIN" : first === null ? "Create a 6-digit PIN" : "Confirm PIN";
   const hint =
     mode === "locked"
-      ? "Trong 24 giờ kể từ lần đăng nhập bằng mật khẩu, chỉ cần mã PIN."
-      : "Dùng để mở lại notebook trong 24 giờ tới mà không cần mật khẩu.";
+      ? "For 24 hours after a password sign-in, your PIN is enough."
+      : "You only create it once. It works on every device for 24 hours after a password sign-in.";
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-muted/30 p-4">
@@ -155,7 +162,7 @@ function PinScreen({
         <div className="relative" onClick={() => inputRef.current?.focus()}>
           <input
             ref={inputRef}
-            aria-label="Mã PIN"
+            aria-label="PIN"
             type="password"
             inputMode="numeric"
             autoComplete="off"
@@ -187,7 +194,7 @@ function PinScreen({
             onClick={() => void supabase.auth.signOut()}
             className="text-xs font-semibold text-primary hover:underline"
           >
-            Quên PIN? Đăng nhập bằng mật khẩu
+            Forgot PIN? Sign in with password
           </button>
         )}
       </div>

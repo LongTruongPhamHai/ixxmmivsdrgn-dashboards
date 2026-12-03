@@ -1,9 +1,12 @@
 // Khoá bằng mã PIN 6 số, dùng chung cho web và app.
 // - Đăng nhập bằng email + mật khẩu xong thì ghi lại thời điểm (markPasswordLogin).
 // - Trong 24 giờ sau đó, mở lại web/app chỉ cần nhập PIN.
-// - Quá 24 giờ, hoặc nhập sai PIN quá 5 lần, thì đăng xuất và phải nhập lại mật khẩu.
-// PIN chỉ lưu trên máy, dạng băm SHA-256 kèm salt; không gửi lên server.
+// - Quá 24 giờ, or nhập sai PIN quá 5 lần, thì đăng xuất và phải nhập lại mật khẩu.
+// PIN gắn với tài khoản: bản băm SHA-256 + salt lưu ở bảng user_pins, mỗi máy giữ thêm một bản sao
+// trong localStorage (dùng được khi offline). Tạo một lần, trình duyệt / máy mới không phải tạo lại.
 // Dùng localStorage: trình duyệt có sẵn, app có nhờ "expo-sqlite/localStorage/install".
+
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 export const PIN_LENGTH = 6;
 export const PIN_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -33,6 +36,17 @@ function readPin(uid: string): StoredPin | null {
   }
 }
 
+/** Bản trên máy, không có thì lấy từ tài khoản rồi lưu lại. Lỗi mạng thì coi như chưa có. */
+async function loadPin(sb: SupabaseClient, uid: string): Promise<StoredPin | null> {
+  const local = readPin(uid);
+  if (local) return local;
+  const { data } = await sb.from("user_pins").select("salt, hash").eq("user_id", uid).maybeSingle();
+  if (!data) return null;
+  const stored: StoredPin = { salt: data.salt, hash: data.hash, tries: 0 };
+  localStorage.setItem(pinKey(uid), JSON.stringify(stored));
+  return stored;
+}
+
 export function isValidPin(pin: string) {
   return new RegExp(`^\\d{${PIN_LENGTH}}$`).test(pin);
 }
@@ -55,13 +69,13 @@ export function markPasswordLogin(uid: string) {
   localStorage.setItem(loginKey(uid), String(Date.now()));
 }
 
-/** Thời điểm hết 24 giờ, hoặc null nếu chưa từng đăng nhập bằng mật khẩu trên máy này. */
+/** Thời điểm hết 24 giờ, or null nếu chưa từng đăng nhập bằng mật khẩu trên máy này. */
 export function pinExpiresAt(uid: string): number | null {
   const at = Number(localStorage.getItem(loginKey(uid)));
   return at ? at + PIN_WINDOW_MS : null;
 }
 
-export function pinStatus(uid: string, now = Date.now()): PinStatus {
+export async function pinStatus(sb: SupabaseClient, uid: string, now = Date.now()): Promise<PinStatus> {
   const pending = Number(localStorage.getItem(PENDING_KEY));
   if (pending) {
     cancelPasswordLogin();
@@ -69,22 +83,28 @@ export function pinStatus(uid: string, now = Date.now()): PinStatus {
   }
   const expires = pinExpiresAt(uid);
   if (!expires || now >= expires) return "expired";
-  return readPin(uid) ? "locked" : "needs-setup";
+  return (await loadPin(sb, uid)) ? "locked" : "needs-setup";
 }
 
-export async function setPin(uid: string, pin: string, hash: HashFn) {
+/** Đặt / đổi PIN cho tài khoản (lưu lên server và trên máy này). */
+export async function setPin(sb: SupabaseClient, uid: string, pin: string, hash: HashFn) {
   const salt = Array.from({ length: 16 }, () => Math.floor(Math.random() * 16).toString(16)).join("");
   const stored: StoredPin = { salt, hash: await hash(salt + pin), tries: 0 };
+  const { error } = await sb
+    .from("user_pins")
+    .upsert({ user_id: uid, salt, hash: stored.hash, updated_at: new Date().toISOString() });
+  if (error) throw new Error(error.message);
   localStorage.setItem(pinKey(uid), JSON.stringify(stored));
 }
 
-/** "ok" | "wrong" (kèm số lần còn lại) | "too-many" (đã xoá PIN, cần đăng xuất). */
+/** "ok" | "wrong" (kèm số lần còn lại) | "too-many" (cần đăng xuất, nhập lại mật khẩu). */
 export async function checkPin(
+  sb: SupabaseClient,
   uid: string,
   pin: string,
   hash: HashFn,
 ): Promise<{ result: "ok" } | { result: "wrong"; left: number } | { result: "too-many" }> {
-  const stored = readPin(uid);
+  const stored = await loadPin(sb, uid);
   if (!stored) return { result: "too-many" };
   if ((await hash(stored.salt + pin)) === stored.hash) {
     localStorage.setItem(pinKey(uid), JSON.stringify({ ...stored, tries: 0 }));
@@ -99,7 +119,10 @@ export async function checkPin(
   return { result: "wrong", left: PIN_MAX_TRIES - tries };
 }
 
-/** Xoá PIN và mốc 24 giờ: lần sau phải nhập mật khẩu. Gọi khi đăng xuất. */
+/**
+ * Xoá mốc 24 giờ và bản PIN trên máy này: lần sau phải nhập mật khẩu. Gọi khi đăng xuất.
+ * PIN trên tài khoản vẫn giữ, đăng nhập lại thì chỉ cần nhập PIN cũ, không phải tạo lại.
+ */
 export function clearPinLogin(uid: string) {
   localStorage.removeItem(pinKey(uid));
   localStorage.removeItem(loginKey(uid));

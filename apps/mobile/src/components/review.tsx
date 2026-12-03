@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
-import { StyleSheet, Text, TextInput } from "react-native";
+import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import type { DailyLog } from "@notebook/shared";
 import type { Colors } from "@/lib/theme";
 import type { useNotebook } from "@/lib/use-notebook";
+import { Markdown } from "./markdown";
+import { MdToolbar, useMdInput } from "./md-toolbar";
 
 interface Props {
   log: DailyLog | null;
@@ -11,30 +13,47 @@ interface Props {
   c: Colors;
 }
 
-/** REVIEW cuối ngày: một ô chữ tự do, tự lưu khi rời ô nhập. */
+/** REVIEW cuối ngày: một ô chữ markdown, tự lưu khi rời ô nhập. */
 export function ReviewSection({ log, editable, api, c }: Props) {
-  const [draft, setDraft] = useState(log?.review ?? "");
+  const md = useMdInput(log?.review ?? "");
+  // Có nội dung thì hiện bản đã định dạng; chạm vào để sửa
+  const [editing, setEditing] = useState(false);
   // Đổi ngày thì nạp lại nội dung
-  useEffect(() => setDraft(log?.review ?? ""), [log?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => md.setValue(log?.review ?? ""), [log?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!editable) {
     return log?.review ? (
-      <Text style={{ color: c.text }}>{log.review}</Text>
+      <Markdown text={log.review} c={c} />
     ) : (
-      <Text style={{ color: c.subtle, textAlign: "center" }}>Ngày này chưa có review.</Text>
+      <Text style={{ color: c.subtle, textAlign: "center" }}>No review for this day.</Text>
+    );
+  }
+
+  if (!editing && md.value.trim()) {
+    return (
+      <Pressable onPress={() => setEditing(true)} style={[styles.input, { borderColor: c.border, backgroundColor: c.muted }]}>
+        <Markdown text={md.value} c={c} />
+      </Pressable>
     );
   }
 
   return (
-    <TextInput
-      multiline
-      value={draft}
-      onChangeText={setDraft}
-      onBlur={() => draft !== (log?.review ?? "") && api.saveReview({ review: draft })}
-      placeholder="Hôm nay thế nào? Làm được gì, vướng gì, rút ra điều gì, mai làm gì…"
-      placeholderTextColor={c.subtle}
-      style={[styles.input, { borderColor: c.border, color: c.text, backgroundColor: c.muted }]}
-    />
+    <View style={{ gap: 6 }}>
+      <MdToolbar onFormat={md.format} c={c} />
+      <TextInput
+        {...md.inputProps}
+        multiline
+        autoFocus={editing}
+        onFocus={() => setEditing(true)}
+        onBlur={() => {
+          setEditing(false);
+          if (md.value !== (log?.review ?? "")) api.saveReview({ review: md.value });
+        }}
+        placeholder="How did today go? What got done, what got stuck, what you learned, what is next…"
+        placeholderTextColor={c.subtle}
+        style={[styles.input, { borderColor: c.border, color: c.text, backgroundColor: c.muted }]}
+      />
+    </View>
   );
 }
 
