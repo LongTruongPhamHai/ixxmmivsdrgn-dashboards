@@ -1,0 +1,2 @@
+[functions.grammar]
+verify_jwt = false
