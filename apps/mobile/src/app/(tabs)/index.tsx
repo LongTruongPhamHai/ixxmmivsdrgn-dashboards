@@ -127,7 +127,7 @@ function Notebook({ initialDate }: { initialDate?: string }) {
               )}
               {date <= today && (
                 <Section title="REVIEW" c={c}>
-                  <ReviewSection key={date} log={day.log} editable={isToday} api={api} c={c} />
+                  <ReviewSection key={`${date}:${day.log?.updated_at ?? ""}`} log={day.log} editable={isToday} api={api} c={c} />
                 </Section>
               )}
             </>

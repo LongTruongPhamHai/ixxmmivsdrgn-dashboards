@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Notebook",
+    "name": "Ixxmmivsdrgn Dashboards",
     "slug": "notebook",
     "scheme": "notebook",
     "version": "1.1.0",
@@ -13,7 +13,7 @@
     "android": {
       "package": "com.ixxmmivsdrgn.notebook",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#F6F4EE",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"

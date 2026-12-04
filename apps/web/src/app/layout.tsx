@@ -12,7 +12,7 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "Notebook",
+  title: "Ixxmmivsdrgn Dashboards",
   description: "Daily log notebook: tasks, log and review",
   robots: { index: false, follow: false },
 };

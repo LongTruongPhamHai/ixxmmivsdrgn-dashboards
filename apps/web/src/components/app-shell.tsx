@@ -29,8 +29,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       <nav className="sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur">
         <div className="mx-auto flex max-w-5xl items-center gap-1 px-4 py-2 sm:px-6">
           <Link href="/" className="mr-3 flex items-center gap-2 font-bold tracking-tight">
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/10 text-sm text-primary">N</span>
-            <span className="hidden sm:inline">Notebook</span>
+            <img src="/logo.png" alt="" className="h-7 w-7 rounded-lg ring-1 ring-border" />
+            <span className="hidden sm:inline">Ixxmmivsdrgn Dashboards</span>
           </Link>
           {/* Màn hình lớn: menu trên cùng */}
           <div className="hidden flex-1 items-center gap-1 sm:flex">

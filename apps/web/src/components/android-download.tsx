@@ -34,5 +34,5 @@ export function AndroidDownload({ compact = false }: { compact?: boolean }) {
 
 /** "Web v1.1.0" ở chân trang Profile. */
 export function VersionLabel() {
-  return <p className="text-center text-xs text-muted-foreground">Notebook web v{APP_VERSION}</p>;
+  return <p className="text-center text-xs text-muted-foreground">Ixxmmivsdrgn Dashboards · web v{APP_VERSION}</p>;
 }

@@ -77,7 +77,7 @@ function AppVersion({ c }: { c: Colors }) {
           <Text style={{ color: c.primary, fontWeight: "700" }}>Update to v{newer.version}</Text>
         </Pressable>
       )}
-      <Text style={{ color: c.subtle, fontSize: 12 }}>Notebook app v{APP_VERSION}</Text>
+      <Text style={{ color: c.subtle, fontSize: 12 }}>Ixxmmivsdrgn Dashboards · app v{APP_VERSION}</Text>
     </View>
   );
 }

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View, Image } from "react-native";
 import { Redirect } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAuth } from "@/lib/auth";
@@ -51,7 +51,8 @@ export default function Login() {
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
       <View style={styles.box}>
-        <Text style={[styles.title, { color: c.text }]}>Notebook</Text>
+        <Image source={require("../../assets/icon.png")} style={{ width: 64, height: 64, borderRadius: 16, alignSelf: "center" }} />
+        <Text style={[styles.title, { color: c.text }]}>Ixxmmivsdrgn Dashboards</Text>
         <Text style={{ color: c.subtle, textAlign: "center" }}>Sign in to log today</Text>
 
         {!!error && <Text style={{ color: c.danger }}>{error}</Text>}

@@ -37,7 +37,7 @@ function ExportForm() {
     try {
       const nb = await loadNotebook(from, to);
       if (!nb.days.length && !nb.notes.length) return setMsg({ error: "Nothing to export in this range." });
-      const blob = await buildDocx(nb, "Notebook");
+      const blob = await buildDocx(nb, "Ixxmmivsdrgn Dashboards");
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
       a.download = exportFileName(from, to);

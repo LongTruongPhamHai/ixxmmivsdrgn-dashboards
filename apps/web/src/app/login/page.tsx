@@ -61,11 +61,9 @@ export default function LoginPage() {
     <div className="flex min-h-screen items-center justify-center bg-muted/30 p-4">
       <div className="w-full max-w-md bg-card border border-border rounded-2xl p-8 shadow-xl space-y-6 animate-in fade-in duration-300">
         <div className="flex flex-col items-center text-center space-y-3">
-          <div className="h-12 w-12 rounded-xl bg-primary/10 flex items-center justify-center text-primary font-bold text-2xl shadow-inner">
-            N
-          </div>
+          <img src="/logo.png" alt="" className="h-14 w-14 rounded-2xl shadow-md ring-1 ring-border" />
           <div>
-            <h1 className="text-xl font-bold text-foreground tracking-tight">Notebook</h1>
+            <h1 className="text-xl font-bold text-foreground tracking-tight">Ixxmmivsdrgn Dashboards</h1>
             <p className="text-muted-foreground text-xs font-medium mt-1">
               {mode === "forgot"
                 ? "Enter your email to get a password reset link"

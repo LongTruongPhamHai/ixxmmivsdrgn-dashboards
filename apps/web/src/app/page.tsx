@@ -149,7 +149,7 @@ function Notebook() {
               {!(date > today) && (
                 <Section title="REVIEW">
                   <ReviewForm
-                    key={date}
+                    key={`${date}:${day.log?.updated_at ?? ""}`}
                     date={date}
                     log={day.log}
                     editable={isToday}
