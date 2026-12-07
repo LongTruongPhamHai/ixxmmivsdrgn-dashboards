@@ -36,11 +36,24 @@ function readPin(uid: string): StoredPin | null {
   }
 }
 
-/** Bản trên máy, không có thì lấy từ tài khoản rồi lưu lại. Lỗi mạng thì coi như chưa có. */
+/**
+ * Bản trên máy, không có thì lấy từ tài khoản rồi lưu lại.
+ * Lỗi (mạng, phiên chưa sẵn sàng) thì thử lại vài lần rồi báo lỗi — KHÔNG coi là chưa có PIN,
+ * nếu không sẽ bắt tạo PIN mới và ghi đè PIN cũ.
+ */
 async function loadPin(sb: SupabaseClient, uid: string): Promise<StoredPin | null> {
   const local = readPin(uid);
   if (local) return local;
-  const { data } = await sb.from("user_pins").select("salt, hash").eq("user_id", uid).maybeSingle();
+  let data: { salt: string; hash: string } | null = null;
+  for (let i = 0; ; i++) {
+    const r = await sb.from("user_pins").select("salt, hash").eq("user_id", uid).maybeSingle();
+    if (!r.error) {
+      data = r.data;
+      break;
+    }
+    if (i >= 2) throw new Error(`Could not load your PIN: ${r.error.message}`);
+    await new Promise((ok) => setTimeout(ok, 800 * (i + 1)));
+  }
   if (!data) return null;
   const stored: StoredPin = { salt: data.salt, hash: data.hash, tries: 0 };
   localStorage.setItem(pinKey(uid), JSON.stringify(stored));

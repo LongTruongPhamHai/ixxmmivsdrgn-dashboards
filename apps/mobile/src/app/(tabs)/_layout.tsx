@@ -4,7 +4,7 @@ import { Tabs } from "expo-router/js-tabs";
 import { useAuth } from "@/lib/auth";
 import { useColors } from "@/lib/theme";
 
-// Menu dưới đáy: Hôm nay / Tổng kết / Hồ sơ. Chưa đăng nhập thì về màn đăng nhập.
+// Menu dưới đáy: Hôm nay / Chi tiêu / Tổng kết / Hồ sơ. Chưa đăng nhập thì về màn đăng nhập.
 export default function TabsLayout() {
   const c = useColors();
   const { session, loading } = useAuth();
@@ -27,6 +27,7 @@ export default function TabsLayout() {
       }}
     >
       <Tabs.Screen name="index" options={{ title: "Today", tabBarIcon: icon("✎") }} />
+      <Tabs.Screen name="expenses" options={{ title: "Expenses", tabBarIcon: icon("₫") }} />
       <Tabs.Screen name="summary" options={{ title: "Summary", tabBarIcon: icon("▤") }} />
       <Tabs.Screen name="profile" options={{ title: "Profile", tabBarIcon: icon("◉") }} />
     </Tabs>

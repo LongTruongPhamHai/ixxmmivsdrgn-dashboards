@@ -1,0 +1,182 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { DateString } from "./date";
+
+// Thu chi cá nhân, chỉ VND (số nguyên đồng).
+
+export type MoneyKind = "expense" | "income";
+
+export interface MoneyCategory {
+  id: string;
+  kind: MoneyKind;
+  name: string;
+  icon: string;
+  sort_order: number;
+  deleted_at: string | null;
+}
+
+export interface Transaction {
+  id: string;
+  kind: MoneyKind;
+  amount: number;
+  category_id: string | null;
+  spent_on: DateString;
+  note: string;
+  created_at: string;
+}
+
+export interface Budget {
+  id: string;
+  /** null = ngân sách tổng chi của cả tháng. */
+  category_id: string | null;
+  amount: number;
+}
+
+export type TransactionInput = Pick<Transaction, "kind" | "amount" | "category_id" | "spent_on" | "note">;
+
+function unwrap<T>({ data, error }: { data: T | null; error: { message: string } | null }): T {
+  if (error) throw new Error(error.message);
+  return data as T;
+}
+
+const vnd = new Intl.NumberFormat("vi-VN");
+/** 120000 -> "120.000 ₫" */
+export function formatVND(n: number): string {
+  return `${vnd.format(Math.round(n))} ₫`;
+}
+
+/** "120k", "1.5tr", "120.000" -> 120000. Trả null nếu không hợp lệ. */
+export function parseVND(text: string): number | null {
+  const s = text.trim().toLowerCase().replace(/\s|₫|đ|vnd/g, "");
+  const m = s.match(/^([\d.,]+)(k|tr|m)?$/);
+  if (!m) return null;
+  const unit = m[2] === "k" ? 1_000 : m[2] ? 1_000_000 : 1;
+  // Có đơn vị: dấu , hoặc . là thập phân. Không có: là dấu ngăn cách hàng nghìn.
+  const num = unit === 1 ? Number(m[1].replace(/[.,]/g, "")) : Number(m[1].replace(",", "."));
+  const v = Math.round(num * unit);
+  return Number.isFinite(v) && v > 0 ? v : null;
+}
+
+/** "2026-12" -> ngày đầu và cuối tháng. */
+export function monthRange(month: string): { from: DateString; to: DateString } {
+  const [y, m] = month.split("-").map(Number);
+  const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return { from: `${month}-01`, to: `${month}-${String(last).padStart(2, "0")}` };
+}
+
+/** Cộng/trừ tháng: shiftMonth("2026-12", 1) = "2027-01". */
+export function shiftMonth(month: string, delta: number): string {
+  const [y, m] = month.split("-").map(Number);
+  const d = new Date(Date.UTC(y, m - 1 + delta, 1));
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+}
+
+export function monthLabel(month: string): string {
+  const [y, m] = month.split("-").map(Number);
+  return new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: "UTC" }).format(Date.UTC(y, m - 1, 1));
+}
+
+// ---- API ----
+
+/** Danh mục (cả đã xoá, để giao dịch cũ vẫn hiện tên). Lần đầu tự tạo danh mục mặc định. */
+export async function getMoneyCategories(sb: SupabaseClient): Promise<MoneyCategory[]> {
+  unwrap(await sb.rpc("ensure_money_categories"));
+  return unwrap(await sb.from("money_categories").select("*").order("sort_order").order("created_at"));
+}
+
+export async function saveMoneyCategory(
+  sb: SupabaseClient,
+  c: Pick<MoneyCategory, "kind" | "name" | "icon"> & { sort_order?: number },
+  id?: string,
+): Promise<MoneyCategory> {
+  const q = id ? sb.from("money_categories").update(c).eq("id", id) : sb.from("money_categories").insert(c);
+  return unwrap(await q.select().single());
+}
+
+export async function deleteMoneyCategory(sb: SupabaseClient, id: string): Promise<void> {
+  unwrap(await sb.from("money_categories").update({ deleted_at: new Date().toISOString() }).eq("id", id));
+  unwrap(await sb.from("budgets").delete().eq("category_id", id));
+}
+
+export async function getTransactions(sb: SupabaseClient, from: DateString, to: DateString): Promise<Transaction[]> {
+  return unwrap(
+    await sb
+      .from("transactions")
+      .select("*")
+      .gte("spent_on", from)
+      .lte("spent_on", to)
+      .order("spent_on", { ascending: false })
+      .order("created_at", { ascending: false }),
+  );
+}
+
+export async function saveTransaction(sb: SupabaseClient, t: TransactionInput, id?: string): Promise<Transaction> {
+  const q = id ? sb.from("transactions").update(t).eq("id", id) : sb.from("transactions").insert(t);
+  return unwrap(await q.select().single());
+}
+
+export async function deleteTransaction(sb: SupabaseClient, id: string): Promise<void> {
+  unwrap(await sb.from("transactions").delete().eq("id", id));
+}
+
+export async function getBudgets(sb: SupabaseClient): Promise<Budget[]> {
+  return unwrap(await sb.from("budgets").select("id, category_id, amount"));
+}
+
+/** Đặt ngân sách tháng; amount 0/null = bỏ ngân sách đó. */
+export async function setBudget(sb: SupabaseClient, categoryId: string | null, amount: number | null): Promise<void> {
+  const del = sb.from("budgets").delete();
+  unwrap(await (categoryId ? del.eq("category_id", categoryId) : del.is("category_id", null)));
+  if (amount && amount > 0) unwrap(await sb.from("budgets").insert({ category_id: categoryId, amount }));
+}
+
+// ---- Tổng hợp ----
+
+export interface CategoryTotal {
+  category: MoneyCategory | null;
+  total: number;
+  budget: number | null;
+}
+
+export interface MoneyStats {
+  income: number;
+  expense: number;
+  balance: number;
+  totalBudget: number | null;
+  /** Chi theo danh mục, nhiều nhất trước (gồm cả danh mục có ngân sách mà chưa chi). */
+  byCategory: CategoryTotal[];
+  incomeByCategory: CategoryTotal[];
+}
+
+export function moneyStats(txs: Transaction[], categories: MoneyCategory[], budgets: Budget[] = []): MoneyStats {
+  const cat = new Map(categories.map((c) => [c.id, c]));
+  const sum = (kind: MoneyKind) => {
+    const m = new Map<string | null, number>();
+    for (const t of txs) if (t.kind === kind) m.set(t.category_id, (m.get(t.category_id) ?? 0) + t.amount);
+    if (kind === "expense") for (const b of budgets) if (b.category_id && !m.has(b.category_id)) m.set(b.category_id, 0);
+    return [...m]
+      .map(([id, total]) => ({
+        category: id ? (cat.get(id) ?? null) : null,
+        total,
+        budget: id ? (budgets.find((b) => b.category_id === id)?.amount ?? null) : null,
+      }))
+      .sort((a, b) => b.total - a.total);
+  };
+  const byCategory = sum("expense");
+  const incomeByCategory = sum("income");
+  const income = incomeByCategory.reduce((s, x) => s + x.total, 0);
+  const expense = byCategory.reduce((s, x) => s + x.total, 0);
+  return {
+    income,
+    expense,
+    balance: income - expense,
+    totalBudget: budgets.find((b) => b.category_id === null)?.amount ?? null,
+    byCategory,
+    incomeByCategory,
+  };
+}
+
+/** Tổng thu chi một khoảng ngày (cho trang Summary). */
+export async function getMoneySummary(sb: SupabaseClient, from: DateString, to: DateString): Promise<MoneyStats> {
+  const [txs, cats] = await Promise.all([getTransactions(sb, from, to), getMoneyCategories(sb)]);
+  return moneyStats(txs, cats);
+}

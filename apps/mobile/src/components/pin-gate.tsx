@@ -6,6 +6,7 @@ import {
   PIN_LENGTH,
   checkPin,
   isValidPin,
+  markPasswordLogin,
   pinStatus,
   setPin,
   type HashFn,
@@ -31,8 +32,16 @@ export function PinGate({ children }: { children: ReactNode }) {
     unlocked.current = false;
     if (!uid) return setScreen("open");
 
+    let retry: ReturnType<typeof setTimeout> | undefined;
     const evaluate = async () => {
-      const status = await pinStatus(supabase, uid);
+      let status;
+      try {
+        status = await pinStatus(supabase, uid);
+      } catch {
+        // Không tải được PIN của tài khoản: thử lại sau, không bắt tạo PIN mới.
+        retry = setTimeout(evaluate, 3000);
+        return;
+      }
       if (status === "expired") {
         void supabase.auth.signOut(); // index sẽ chuyển về màn đăng nhập
         return setScreen("open");
@@ -50,7 +59,10 @@ export function PinGate({ children }: { children: ReactNode }) {
         void evaluate();
       } else if (!leftAt) leftAt = Date.now();
     });
-    return () => sub.remove();
+    return () => {
+      sub.remove();
+      clearTimeout(retry);
+    };
   }, [uid]);
 
   if (!uid || screen === "open") return <>{children}</>;
@@ -77,6 +89,12 @@ export function PinGate({ children }: { children: ReactNode }) {
           return "Too many wrong tries. Sign in with your password again.";
         } else return `Wrong PIN. ${r.left} tries left.`;
       }}
+      onPassword={async (password) => {
+        const { error } = await supabase.auth.signInWithPassword({ email: session?.user.email ?? "", password });
+        if (error) return error.message === "Invalid login credentials" ? "Wrong password." : error.message;
+        markPasswordLogin(uid); // tính lại 24 giờ
+        unlock();
+      }}
     />
   );
 }
@@ -86,12 +104,27 @@ function PinScreen({
   email,
   onSetup,
   onCheck,
+  onPassword,
 }: {
   mode: "setup" | "locked";
   email: string;
   onSetup: (pin: string) => Promise<void>;
   onCheck: (pin: string) => Promise<string | undefined>;
+  onPassword: (password: string) => Promise<string | undefined>;
 }) {
+  // Màn khoá: mở bằng PIN hoặc bằng mật khẩu
+  const [method, setMethod] = useState<"pin" | "password">("pin");
+  const [password, setPassword] = useState("");
+  const usePassword = mode === "locked" && method === "password";
+  const submitPassword = async () => {
+    if (!password || busy) return;
+    setError("");
+    setBusy(true);
+    const msg = await onPassword(password);
+    setBusy(false);
+    setPassword("");
+    if (msg) setError(msg);
+  };
   const c = useColors();
   const [pin, setPinValue] = useState("");
   const [first, setFirst] = useState<string | null>(null);
@@ -131,9 +164,11 @@ function PinScreen({
     if (msg) setError(msg);
   };
 
-  const title = mode === "locked" ? "Enter PIN" : first === null ? "Create a 6-digit PIN" : "Confirm PIN";
+  const title = usePassword ? "Enter password" : mode === "locked" ? "Enter PIN" : first === null ? "Create a 6-digit PIN" : "Confirm PIN";
   const hint =
-    mode === "locked"
+    usePassword
+      ? "Signing in with your password also restarts the 24-hour PIN window."
+      : mode === "locked"
       ? "For 24 hours after a password sign-in, your PIN is enough."
       : "You only create it once. It works on every device for 24 hours after a password sign-in.";
 
@@ -142,9 +177,49 @@ function PinScreen({
       <View style={styles.box}>
         <Text style={[styles.title, { color: c.text }]}>{title}</Text>
         <Text style={{ color: c.subtle, textAlign: "center" }}>{email}</Text>
+        {mode === "locked" && (
+          <View style={[styles.segment, { borderColor: c.border }]}>
+            {(["pin", "password"] as const).map((m) => (
+              <Pressable
+                key={m}
+                onPress={() => {
+                  setMethod(m);
+                  setError("");
+                }}
+                style={[styles.segBtn, method === m && { backgroundColor: c.primary }]}
+              >
+                <Text style={{ color: method === m ? c.onPrimary : c.subtle, fontWeight: "600" }}>{m === "pin" ? "PIN" : "Password"}</Text>
+              </Pressable>
+            ))}
+          </View>
+        )}
         <Text style={{ color: c.subtle, textAlign: "center", fontSize: 13 }}>{hint}</Text>
         {!!error && <Text style={{ color: c.danger, textAlign: "center" }}>{error}</Text>}
 
+        {usePassword ? (
+          <View style={{ gap: 10 }}>
+            <TextInput
+              autoFocus
+              secureTextEntry
+              autoComplete="current-password"
+              placeholder="Password"
+              placeholderTextColor={c.subtle}
+              value={password}
+              editable={!busy}
+              onChangeText={setPassword}
+              onSubmitEditing={() => void submitPassword()}
+              style={[styles.pw, { borderColor: c.border, color: c.text }]}
+            />
+            <Pressable
+              onPress={() => void submitPassword()}
+              disabled={!password || busy}
+              style={[styles.unlock, { backgroundColor: c.primary, opacity: !password || busy ? 0.5 : 1 }]}
+            >
+              <Text style={{ color: c.onPrimary, fontWeight: "700" }}>{busy ? "Signing in…" : "Unlock"}</Text>
+            </Pressable>
+          </View>
+        ) : (
+        <>
         <Pressable onPress={() => inputRef.current?.focus()} style={styles.dots}>
           {Array.from({ length: PIN_LENGTH }, (_, i) => (
             <View
@@ -168,10 +243,12 @@ function PinScreen({
           }}
           style={styles.hidden}
         />
+        </>
+        )}
 
         {mode === "locked" && (
           <Pressable onPress={() => void supabase.auth.signOut()} hitSlop={8} style={{ alignSelf: "center", padding: 8 }}>
-            <Text style={{ color: c.primary, fontWeight: "600" }}>Forgot PIN? Sign in with password</Text>
+            <Text style={{ color: c.subtle, fontWeight: "600" }}>Sign out</Text>
           </Pressable>
         )}
       </View>
@@ -185,5 +262,9 @@ const styles = StyleSheet.create({
   title: { fontSize: 24, fontWeight: "700", textAlign: "center" },
   dots: { flexDirection: "row", justifyContent: "center", gap: 14, paddingVertical: 16 },
   dot: { width: 16, height: 16, borderRadius: 8, borderWidth: 2 },
+  segment: { flexDirection: "row", borderWidth: 1, borderRadius: 10, padding: 3 },
+  segBtn: { flex: 1, alignItems: "center", paddingVertical: 8, borderRadius: 8 },
+  pw: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 16 },
+  unlock: { borderRadius: 10, paddingVertical: 12, alignItems: "center" },
   hidden: { position: "absolute", opacity: 0, height: 1, width: 1 },
 });

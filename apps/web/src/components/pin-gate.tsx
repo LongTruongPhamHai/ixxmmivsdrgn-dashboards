@@ -6,6 +6,7 @@ import {
   PIN_LENGTH,
   checkPin,
   isValidPin,
+  markPasswordLogin,
   pinExpiresAt,
   pinStatus,
   setPin,
@@ -39,8 +40,16 @@ export function PinGate({ children }: { children: ReactNode }) {
     if (loading) return;
     if (!uid || skip) return setScreen("open");
 
+    let retry: ReturnType<typeof setTimeout> | undefined;
     const evaluate = async () => {
-      const status = await pinStatus(supabase, uid);
+      let status;
+      try {
+        status = await pinStatus(supabase, uid);
+      } catch {
+        // Không tải được PIN của tài khoản: thử lại sau, không bắt tạo PIN mới.
+        retry = setTimeout(evaluate, 3000);
+        return;
+      }
       if (status === "expired") {
         sessionStorage.removeItem(unlockedKey(uid));
         void supabase.auth.signOut();
@@ -54,7 +63,10 @@ export function PinGate({ children }: { children: ReactNode }) {
     // Đang mở trang mà hết 24 giờ thì cũng đăng xuất.
     const expires = pinExpiresAt(uid);
     const timer = expires ? window.setTimeout(evaluate, Math.max(0, expires - Date.now()) + 1000) : undefined;
-    return () => window.clearTimeout(timer);
+    return () => {
+      window.clearTimeout(timer);
+      clearTimeout(retry);
+    };
   }, [uid, loading, skip]);
 
   if (skip || screen === "open") return <>{children}</>;
@@ -82,6 +94,12 @@ export function PinGate({ children }: { children: ReactNode }) {
           return "Too many wrong tries. Sign in with your password again.";
         } else return `Wrong PIN. ${r.left} tries left.`;
       }}
+      onPassword={async (password) => {
+        const { error } = await supabase.auth.signInWithPassword({ email: user?.email ?? "", password });
+        if (error) return error.message === "Invalid login credentials" ? "Wrong password." : error.message;
+        markPasswordLogin(uid); // tính lại 24 giờ
+        unlock();
+      }}
     />
   );
 }
@@ -91,19 +109,34 @@ function PinScreen({
   email,
   onSetup,
   onCheck,
+  onPassword,
 }: {
   mode: "setup" | "locked";
   email: string;
   onSetup: (pin: string) => Promise<void>;
   onCheck: (pin: string) => Promise<string | undefined>;
+  onPassword: (password: string) => Promise<string | undefined>;
 }) {
+  // Màn khoá: mở bằng PIN hoặc bằng mật khẩu
+  const [method, setMethod] = useState<"pin" | "password">("pin");
+  const [password, setPassword] = useState("");
+  const usePassword = mode === "locked" && method === "password";
+  const submitPassword = async () => {
+    if (!password || busy) return;
+    setError("");
+    setBusy(true);
+    const msg = await onPassword(password);
+    setBusy(false);
+    setPassword("");
+    if (msg) setError(msg);
+  };
   const [pin, setPinValue] = useState("");
   const [first, setFirst] = useState<string | null>(null); // lần nhập đầu khi tạo PIN
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => inputRef.current?.focus(), [first]);
+  useEffect(() => inputRef.current?.focus(), [first, method]);
 
   const submit = async (value: string) => {
     if (!isValidPin(value) || busy) return;
@@ -138,9 +171,11 @@ function PinScreen({
   };
 
   const title =
-    mode === "locked" ? "Enter PIN" : first === null ? "Create a 6-digit PIN" : "Confirm PIN";
+    usePassword ? "Enter password" : mode === "locked" ? "Enter PIN" : first === null ? "Create a 6-digit PIN" : "Confirm PIN";
   const hint =
-    mode === "locked"
+    usePassword
+      ? "Signing in with your password also restarts the 24-hour PIN window."
+      : mode === "locked"
       ? "For 24 hours after a password sign-in, your PIN is enough."
       : "You only create it once. It works on every device for 24 hours after a password sign-in.";
 
@@ -151,6 +186,25 @@ function PinScreen({
           <h1 className="text-xl font-bold tracking-tight">{title}</h1>
           <p className="text-muted-foreground text-xs font-medium">{email}</p>
         </div>
+        {mode === "locked" && (
+          <div className="flex rounded-lg border border-border p-0.5">
+            {(["pin", "password"] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                onClick={() => {
+                  setMethod(m);
+                  setError("");
+                }}
+                className={`flex-1 rounded-md px-3 py-1.5 text-xs font-semibold ${
+                  method === m ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {m === "pin" ? "PIN" : "Password"}
+              </button>
+            ))}
+          </div>
+        )}
         <p className="text-xs text-muted-foreground">{hint}</p>
 
         {error && (
@@ -159,6 +213,34 @@ function PinScreen({
           </div>
         )}
 
+        {usePassword ? (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void submitPassword();
+            }}
+            className="space-y-3"
+          >
+            <input
+              autoFocus
+              type="password"
+              autoComplete="current-password"
+              aria-label="Password"
+              placeholder="Password"
+              value={password}
+              disabled={busy}
+              onChange={(e) => setPassword(e.target.value)}
+              className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
+            />
+            <button
+              type="submit"
+              disabled={!password || busy}
+              className="w-full rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50"
+            >
+              {busy ? "Signing in…" : "Unlock"}
+            </button>
+          </form>
+        ) : (
         <div className="relative" onClick={() => inputRef.current?.focus()}>
           <input
             ref={inputRef}
@@ -187,14 +269,15 @@ function PinScreen({
             ))}
           </div>
         </div>
+        )}
 
         {mode === "locked" && (
           <button
             type="button"
             onClick={() => void supabase.auth.signOut()}
-            className="text-xs font-semibold text-primary hover:underline"
+            className="text-xs font-semibold text-muted-foreground hover:underline"
           >
-            Forgot PIN? Sign in with password
+            Sign out
           </button>
         )}
       </div>

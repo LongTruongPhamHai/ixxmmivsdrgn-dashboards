@@ -5,6 +5,7 @@ import Link from "next/link";
 import { chartBars, formatDayVN, getSummary, type Summary } from "@notebook/shared";
 import { Markdown } from "@/components/markdown";
 import { PeriodNotes } from "@/components/period-notes";
+import { MoneySummary } from "@/components/money-summary";
 import { AppShell } from "@/components/app-shell";
 import { supabase } from "@/lib/supabase";
 
@@ -127,6 +128,7 @@ function SummaryView() {
         </>
       )}
 
+      {data && <MoneySummary from={data.from} to={data.to} />}
       <PeriodNotes />
     </main>
   );

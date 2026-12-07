@@ -8,6 +8,7 @@ import { supabase } from "@/lib/supabase";
 import { useColors, type Colors } from "@/lib/theme";
 import { Markdown } from "@/components/markdown";
 import { PeriodNotes } from "@/components/period-notes";
+import { MoneySummary } from "@/components/money-summary";
 
 const RANGES = [
   { days: 7, label: "7d" },
@@ -61,6 +62,7 @@ export default function SummaryScreen() {
         {error && !data && <Text style={{ color: c.danger }}>{error.message}</Text>}
         {isLoading && <ActivityIndicator style={{ marginTop: 40 }} />}
         {data && <Body key={range} data={data} range={range} c={c} />}
+        {data && <MoneySummary c={c} from={data.from} to={data.to} />}
         <PeriodNotes c={c} />
       </ScrollView>
     </SafeAreaView>
