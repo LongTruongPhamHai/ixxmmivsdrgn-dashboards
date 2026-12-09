@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { KeyRound } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
-import { markPasswordLogin } from "@notebook/shared";
+import { markFreshSignIn } from "@notebook/shared";
 import { supabase } from "@/lib/supabase";
 
 // Trang mở từ link "đặt lại mật khẩu" trong email.
@@ -26,7 +26,7 @@ export default function ResetPasswordPage() {
 
     setSaving(true);
     const { data, error } = await supabase.auth.updateUser({ password });
-    if (data.user) markPasswordLogin(data.user.id);
+    if (data.user) markFreshSignIn();
     setSaving(false);
     if (error) setError(error.message);
     else router.replace("/");

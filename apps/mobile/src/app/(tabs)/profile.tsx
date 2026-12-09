@@ -4,15 +4,9 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useQuery } from "@tanstack/react-query";
 import {
   APP_VERSION,
-  PIN_LENGTH,
-  checkPin,
   compareVersions,
   getLatestRelease,
-  isValidPin,
- 
-  setPin,
 } from "@notebook/shared";
-import { sha256 } from "@/components/pin-gate";
 import { useAuth } from "@/lib/auth";
 import { queryClient } from "@/lib/query";
 import { supabase } from "@/lib/supabase";
@@ -39,8 +33,8 @@ export default function ProfileScreen() {
         <Card c={c} title="Password">
           <PasswordForm c={c} />
         </Card>
-        <Card c={c} title="PIN">
-          <PinForm c={c} uid={session.user.id} />
+        <Card c={c} title="Sign-in & devices">
+          <Devices c={c} />
         </Card>
         <Card c={c} title="Appearance">
           <ThemePicker c={c} />
@@ -141,51 +135,27 @@ function PasswordForm({ c }: { c: Colors }) {
   );
 }
 
-function PinForm({ c, uid }: { c: Colors; uid: string }) {
-  const [oldPin, setOldPin] = useState("");
-  const [newPin, setNewPin] = useState("");
+function Devices({ c }: { c: Colors }) {
   const [error, setError] = useState("");
   const [ok, setOk] = useState("");
   const [busy, setBusy] = useState(false);
-  const input = [styles.input, styles.pin, { borderColor: c.border, color: c.text, backgroundColor: c.muted }];
-
-  const digits = (set: (v: string) => void) => (t: string) => set(t.replace(/\D/g, "").slice(0, PIN_LENGTH));
-
-  const submit = async () => {
+  const signOutOthers = async () => {
     setError("");
     setOk("");
-    if (!isValidPin(newPin)) return setError(`New PIN must be ${PIN_LENGTH} digits.`);
     setBusy(true);
-    const r = await checkPin(supabase, uid, oldPin, sha256);
-    if (r.result === "too-many") {
-      await supabase.auth.signOut();
-      return;
-    }
-    if (r.result === "wrong") {
-      setBusy(false);
-      return setError(`Current PIN is wrong. ${r.left} tries left.`);
-    }
-    try {
-      await setPin(supabase, uid, newPin, sha256);
-    } catch (e) {
-      setBusy(false);
-      return setError((e as Error).message);
-    }
+    const { error } = await supabase.auth.signOut({ scope: "others" });
     setBusy(false);
-    setOldPin("");
-    setNewPin("");
-    setOk("PIN changed.");
+    if (error) setError(error.message);
+    else setOk("Other devices signed out.");
   };
-
   return (
     <>
       <Text style={{ color: c.subtle, fontSize: 13 }}>
-        This device stays signed in. After 5 minutes away, unlock with your PIN or password.
+        This phone stays signed in and unlocks with your fingerprint or face after 5 minutes away. To sign in on a new device, approve
+        it here when the request pops up.
       </Text>
-      <TextInput style={input} placeholder="Current PIN" placeholderTextColor={c.subtle} keyboardType="number-pad" secureTextEntry maxLength={PIN_LENGTH} value={oldPin} onChangeText={digits(setOldPin)} />
-      <TextInput style={input} placeholder="New PIN" placeholderTextColor={c.subtle} keyboardType="number-pad" secureTextEntry maxLength={PIN_LENGTH} value={newPin} onChangeText={digits(setNewPin)} />
       <Message c={c} error={error} ok={ok} />
-      <Button c={c} label="Change PIN" busy={busy} onPress={submit} />
+      <Button c={c} label="Sign out other devices" busy={busy} onPress={signOutOthers} />
     </>
   );
 }

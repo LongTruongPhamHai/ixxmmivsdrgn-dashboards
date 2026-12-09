@@ -1,163 +1,239 @@
 "use client";
 
-import { AndroidDownload } from "@/components/android-download";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { KeyRound, Mail } from "lucide-react";
-import { beginPasswordLogin, cancelPasswordLogin, markPasswordLogin } from "@notebook/shared";
+import { Fingerprint, MonitorSmartphone } from "lucide-react";
+import {
+  markFreshSignIn,
+  pollPairing,
+  rememberEmail,
+  rememberedEmail,
+  startPairing,
+  type PairTicket,
+} from "@notebook/shared";
+import { AndroidDownload } from "@/components/android-download";
+import { deviceLabel, hasPasskeyHere, isCancelled, passkeySignIn, passkeySupported } from "@/lib/passkey";
 import { supabase } from "@/lib/supabase";
 
-// Chỉ đăng nhập, không có đăng ký: notebook chỉ có một tài khoản.
-// Đăng ký mới cũng được tắt ở Supabase (Auth → Sign In / Providers → tắt "Allow new users to sign up").
+// Đăng nhập không mật khẩu (tài khoản duy nhất, không có đăng ký):
+//  1. Passkey: chạm vân tay / Windows Hello.
+//  2. Duyệt từ thiết bị đang dùng: so mã emoji rồi bấm Approve ở đó.
+//  3. Khôi phục bằng email + mật khẩu (ẩn sau link nhỏ).
+type Mode = "choose" | "pair" | "password" | "forgot";
+
 export default function LoginPage() {
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
-  const [loading, setLoading] = useState(false);
-  // "forgot": chỉ hỏi email để gửi link đặt lại mật khẩu
-  const [mode, setMode] = useState<"signin" | "forgot">("signin");
   const router = useRouter();
+  const [mode, setMode] = useState<Mode>("choose");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [canPasskey, setCanPasskey] = useState(false);
+  // Trình duyệt đã có passkey: nút passkey là nút chính; chưa có: duyệt từ thiết bị khác là nút chính
+  const [passkeyFirst, setPasskeyFirst] = useState(false);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setCanPasskey(passkeySupported());
+    setPasskeyFirst(hasPasskeyHere());
+  }, []);
+  const primary = "bg-primary text-primary-foreground font-bold hover:bg-primary/90";
+  const secondary = "border border-border font-semibold hover:bg-muted";
 
-  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
+  const done = () => router.replace("/");
+  const go = (m: Mode) => {
     setError("");
-    setNotice("");
-    setLoading(true);
-
-    if (mode === "forgot") {
-      const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-        redirectTo: `${window.location.origin}/reset-password`,
-      });
-      setLoading(false);
-      if (error) setError(error.message);
-      else setNotice("Email sent. Open the link in it to set a new password.");
-      return;
-    }
-
-    beginPasswordLogin();
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-    if (data.user) markPasswordLogin(data.user.id);
-    else cancelPasswordLogin();
-
-    setLoading(false);
-    if (error) {
-      setError(error.message);
-    } else {
-      router.push("/");
-    }
+    setMode(m);
   };
 
-  const switchMode = (next: "signin" | "forgot") => {
-    setMode(next);
+  const withPasskey = async () => {
     setError("");
-    setNotice("");
+    setBusy(true);
+    try {
+      await passkeySignIn();
+      done();
+    } catch (e) {
+      if (!isCancelled(e)) setError((e as Error).message);
+      setBusy(false);
+    }
   };
-
-  const inputClass =
-    "w-full pl-10 pr-4 py-2.5 rounded-lg border border-border text-sm font-medium placeholder:text-muted-foreground/60 focus:outline-hidden focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all bg-muted/20";
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-muted/30 p-4">
-      <div className="w-full max-w-md bg-card border border-border rounded-2xl p-8 shadow-xl space-y-6 animate-in fade-in duration-300">
-        <div className="flex flex-col items-center text-center space-y-3">
+      <div className="w-full max-w-sm space-y-6 rounded-2xl border border-border bg-card p-8 shadow-xl">
+        <div className="flex flex-col items-center space-y-3 text-center">
           <img src="/logo.png" alt="" className="h-14 w-14 rounded-2xl shadow-md ring-1 ring-border" />
-          <div>
-            <h1 className="text-xl font-bold text-foreground tracking-tight">Ixxmmivsdrgn Dashboards</h1>
-            <p className="text-muted-foreground text-xs font-medium mt-1">
-              {mode === "forgot"
-                ? "Enter your email to get a password reset link"
-                : "Sign in to log today"}
-            </p>
-          </div>
+          <h1 className="text-xl font-bold tracking-tight">Ixxmmivsdrgn Dashboards</h1>
         </div>
 
-        {error && (
-          <div className="bg-destructive/10 border border-destructive/20 text-destructive text-xs font-semibold px-4 py-3 rounded-lg leading-relaxed">
-            {error}
-          </div>
-        )}
-        {notice && (
-          <div className="bg-primary/10 border border-primary/20 text-primary text-xs font-semibold px-4 py-3 rounded-lg leading-relaxed">
-            {notice}
-          </div>
-        )}
+        {error && <p className="rounded-lg bg-destructive/10 px-4 py-3 text-xs font-semibold text-destructive">{error}</p>}
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="space-y-1.5">
-            <label htmlFor="email" className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
-              Email
-            </label>
-            <div className="relative">
-              <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4.5 w-4.5 text-muted-foreground/70 pointer-events-none" />
-              <input
-                id="email"
-                type="email"
-                autoComplete="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className={inputClass}
-                required
-              />
-            </div>
-          </div>
-
-          {mode === "signin" && (
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between">
-              <label htmlFor="password" className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
-                Password
-              </label>
+        {mode === "choose" && (
+          <div className="flex flex-col gap-3">
+            {canPasskey && (
               <button
                 type="button"
-                onClick={() => switchMode("forgot")}
-                className="text-xs font-semibold text-primary hover:underline"
+                onClick={() => void withPasskey()}
+                disabled={busy}
+                className={`flex w-full items-center justify-center gap-2 rounded-xl py-3 text-sm disabled:opacity-50 ${passkeyFirst ? primary : secondary}`}
               >
-                Forgot password?
+                <Fingerprint className="h-5 w-5" /> {busy ? "Waiting…" : "Sign in with passkey"}
               </button>
-            </div>
-            <div className="relative">
-              <KeyRound className="absolute left-3 top-1/2 -translate-y-1/2 h-4.5 w-4.5 text-muted-foreground/70 pointer-events-none" />
-              <input
-                id="password"
-                type="password"
-                autoComplete="current-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className={inputClass}
-                required
-              />
-            </div>
-          </div>
-          )}
-
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 text-sm font-bold text-primary-foreground bg-primary hover:bg-primary/95 active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none rounded-lg transition-all shadow-xs"
-          >
-            {loading ? (
-              <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary-foreground border-t-transparent" />
-            ) : mode === "forgot" ? (
-              "Send reset link"
-            ) : (
-              "Sign in"
             )}
-          </button>
-        </form>
-
-        {mode === "forgot" && (
-          <button
-            type="button"
-            onClick={() => switchMode("signin")}
-            className="w-full text-center text-xs font-semibold text-muted-foreground hover:text-foreground"
-          >
-            ← Back to sign in
-          </button>
+            <button
+              type="button"
+              onClick={() => go("pair")}
+              className={`flex w-full items-center justify-center gap-2 rounded-xl py-3 text-sm ${passkeyFirst ? secondary : primary} ${passkeyFirst ? "" : "-order-1"}`}
+            >
+              <MonitorSmartphone className="h-5 w-5" /> Approve from another device
+            </button>
+            <button type="button" onClick={() => go("password")} className="w-full pt-1 text-center text-xs font-semibold text-muted-foreground hover:underline">
+              Recover with password
+            </button>
+            <AndroidDownload compact />
+          </div>
         )}
 
-        {mode !== "forgot" && <AndroidDownload compact />}
+        {mode === "pair" && <Pairing onDone={done} onBack={() => go("choose")} />}
+        {(mode === "password" || mode === "forgot") && (
+          <PasswordForm forgot={mode === "forgot"} onDone={done} onMode={go} onError={setError} />
+        )}
       </div>
     </div>
+  );
+}
+
+function Pairing({ onDone, onBack }: { onDone: () => void; onBack: () => void }) {
+  const [ticket, setTicket] = useState<PairTicket | null>(null);
+  const [status, setStatus] = useState("Starting…");
+  const [error, setError] = useState("");
+  const started = useRef(false);
+
+  const start = async () => {
+    setError("");
+    setTicket(null);
+    try {
+      const t = await startPairing(supabase, deviceLabel());
+      setTicket(t);
+      setStatus("Waiting for approval…");
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    void start();
+  }, []);
+
+  useEffect(() => {
+    if (!ticket) return;
+    let alive = true;
+    const t = window.setInterval(async () => {
+      try {
+        const s = await pollPairing(supabase, ticket);
+        if (!alive) return;
+        if (s === "approved") return onDone();
+        if (s === "denied") setStatus("Denied on the other device.");
+        if (s === "expired" || s === "used") setStatus("This request expired.");
+        if (s !== "pending") window.clearInterval(t);
+      } catch (e) {
+        setError((e as Error).message);
+        window.clearInterval(t);
+      }
+    }, 2000);
+    return () => {
+      alive = false;
+      window.clearInterval(t);
+    };
+  }, [ticket, onDone]);
+
+  const waiting = status === "Waiting for approval…";
+  return (
+    <div className="space-y-4 text-center">
+      <p className="text-sm text-muted-foreground">
+        Open the app on a device where you are signed in. A request will pop up — check that it shows these emoji, then approve.
+      </p>
+      {ticket ? <p className="text-5xl tracking-widest">{ticket.code}</p> : !error && <p className="py-4 text-sm">…</p>}
+      <p className="text-xs font-semibold text-muted-foreground">{status}</p>
+      {error && <p className="text-xs text-destructive">{error}</p>}
+      <div className="flex justify-center gap-4 text-xs font-semibold">
+        {!waiting && (
+          <button type="button" onClick={() => void start()} className="text-primary hover:underline">
+            Try again
+          </button>
+        )}
+        <button type="button" onClick={onBack} className="text-muted-foreground hover:underline">
+          ← Back
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function PasswordForm({
+  forgot,
+  onDone,
+  onMode,
+  onError,
+}: {
+  forgot: boolean;
+  onDone: () => void;
+  onMode: (m: Mode) => void;
+  onError: (m: string) => void;
+}) {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(() => setEmail(rememberedEmail()), []);
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    onError("");
+    setBusy(true);
+    if (forgot) {
+      const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${window.location.origin}/reset-password` });
+      setBusy(false);
+      if (error) onError(error.message);
+      else setNotice("Email sent. Open the link in it to set a new password.");
+      return;
+    }
+    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+    setBusy(false);
+    if (error) return onError(error.message);
+    rememberEmail(email.trim());
+    markFreshSignIn();
+    onDone();
+  };
+
+  const input = "w-full rounded-lg border border-border bg-background px-3 py-2.5 text-sm";
+  return (
+    <form onSubmit={submit} className="space-y-3">
+      {notice && <p className="rounded-lg bg-primary/10 px-4 py-3 text-xs font-semibold text-primary">{notice}</p>}
+      <input type="email" autoComplete="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} required className={input} />
+      {!forgot && (
+        <input
+          type="password"
+          autoFocus={!!email}
+          autoComplete="current-password"
+          placeholder="Password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          required
+          className={input}
+        />
+      )}
+      <button type="submit" disabled={busy} className="w-full rounded-lg bg-primary py-2.5 text-sm font-bold text-primary-foreground disabled:opacity-50">
+        {busy ? "…" : forgot ? "Send reset link" : "Sign in"}
+      </button>
+      <div className="flex justify-between text-xs font-semibold text-muted-foreground">
+        <button type="button" onClick={() => onMode("choose")} className="hover:underline">
+          ← Back
+        </button>
+        <button type="button" onClick={() => onMode(forgot ? "password" : "forgot")} className="hover:underline">
+          {forgot ? "Sign in" : "Forgot password?"}
+        </button>
+      </div>
+    </form>
   );
 }

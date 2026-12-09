@@ -2,11 +2,10 @@
 
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { LogOut } from "lucide-react";
-import { PIN_LENGTH, checkPin, isValidPin, setPin } from "@notebook/shared";
 import { AppShell } from "@/components/app-shell";
 import { AndroidDownload, VersionLabel } from "@/components/android-download";
 import { DataTransfer } from "@/components/data-transfer";
-import { sha256 } from "@/components/pin-gate";
+import { isCancelled, passkeySupported, registerPasskey } from "@/lib/passkey";
 import { useTheme, type Theme } from "@/components/theme-provider";
 import { useAuth } from "@/lib/auth-context";
 import { supabase } from "@/lib/supabase";
@@ -32,8 +31,8 @@ function Profile() {
       <Card title="Password">
         <PasswordForm />
       </Card>
-      <Card title="PIN">
-        <PinForm uid={user.id} />
+      <Card title="Sign-in & devices">
+        <Devices />
       </Card>
       <Card title="Appearance">
         <ThemePicker />
@@ -126,69 +125,94 @@ function PasswordForm() {
   );
 }
 
-function PinForm({ uid }: { uid: string }) {
-  const [oldPin, setOldPin] = useState("");
-  const [newPin, setNewPin] = useState("");
+interface Passkey {
+  id: string;
+  label: string;
+  created_at: string;
+  last_used_at: string | null;
+}
+
+/** Passkey đã tạo (mỗi thiết bị / trình quản lý mật khẩu một cái) và đăng xuất các thiết bị khác. */
+function Devices() {
+  const [keys, setKeys] = useState<Passkey[] | null>(null);
   const [error, setError] = useState("");
   const [ok, setOk] = useState("");
   const [busy, setBusy] = useState(false);
 
+  const load = () =>
+    supabase
+      .from("passkeys")
+      .select("id, label, created_at, last_used_at")
+      .order("created_at")
+      .then(({ data, error }) => (error ? setError(error.message) : setKeys(data)));
+  useEffect(() => {
+    void load();
+  }, []);
 
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
+  const add = async () => {
     setError("");
     setOk("");
-    if (!isValidPin(newPin)) return setError(`New PIN must be ${PIN_LENGTH} digits.`);
     setBusy(true);
-    const r = await checkPin(supabase, uid, oldPin, sha256);
-    if (r.result === "too-many") {
-      await supabase.auth.signOut();
-      return;
-    }
-    if (r.result === "wrong") {
-      setBusy(false);
-      return setError(`Current PIN is wrong. ${r.left} tries left.`);
-    }
     try {
-      await setPin(supabase, uid, newPin, sha256);
+      await registerPasskey();
+      setOk("Passkey created.");
+      await load();
     } catch (e) {
-      setBusy(false);
-      return setError((e as Error).message);
+      if (!isCancelled(e)) setError((e as Error).message);
     }
     setBusy(false);
-    setOldPin("");
-    setNewPin("");
-    setOk("PIN changed.");
   };
 
-  const pinInput = (label: string, value: string, set: (v: string) => void) => (
-    <input
-      type="password"
-      inputMode="numeric"
-      autoComplete="off"
-      maxLength={PIN_LENGTH}
-      placeholder={label}
-      aria-label={label}
-      value={value}
-      onChange={(e) => set(e.target.value.replace(/\D/g, "").slice(0, PIN_LENGTH))}
-      className={`${inputClass} tracking-[0.4em]`}
-    />
-  );
+  const remove = async (k: Passkey) => {
+    if (!confirm(`Remove passkey "${k.label || "Passkey"}"? That device will need another way to sign in.`)) return;
+    const { error } = await supabase.from("passkeys").delete().eq("id", k.id);
+    if (error) setError(error.message);
+    else await load();
+  };
 
+  const signOutOthers = async () => {
+    if (!confirm("Sign out every other device? They will need a passkey or approval to sign in again.")) return;
+    const { error } = await supabase.auth.signOut({ scope: "others" });
+    if (error) setError(error.message);
+    else setOk("Other devices signed out.");
+  };
+
+  const day = (d: string) => new Date(d).toLocaleDateString("en-GB");
   return (
-    <form onSubmit={submit} className="space-y-3">
+    <div className="space-y-3">
       <p className="text-xs text-muted-foreground">
-        This device stays signed in. After 5 minutes away, unlock with your PIN or password.
+        Sign in with a passkey (fingerprint, face, Windows Hello) or approve a new device from one that is signed in. After 5 minutes
+        away, the app locks.
       </p>
-      <div className="grid gap-3 sm:grid-cols-2">
-        {pinInput("Current PIN", oldPin, setOldPin)}
-        {pinInput("New PIN", newPin, setNewPin)}
-      </div>
+      {keys?.length === 0 && <p className="text-sm text-muted-foreground">No passkeys yet.</p>}
+      <ul className="divide-y divide-border">
+        {keys?.map((k) => (
+          <li key={k.id} className="flex items-center gap-2 py-2 text-sm">
+            <span className="flex-1">
+              <span className="font-semibold">{k.label || "Passkey"}</span>
+              <span className="ml-2 text-xs text-muted-foreground">
+                added {day(k.created_at)}
+                {k.last_used_at && ` · last used ${day(k.last_used_at)}`}
+              </span>
+            </span>
+            <button type="button" onClick={() => void remove(k)} className="text-xs font-semibold text-destructive hover:underline">
+              Remove
+            </button>
+          </li>
+        ))}
+      </ul>
       <Message error={error} ok={ok} />
-      <button type="submit" disabled={busy} className={buttonClass}>
-        {busy ? "Saving…" : "Change PIN"}
-      </button>
-    </form>
+      <div className="flex flex-wrap gap-2">
+        {passkeySupported() && (
+          <button type="button" onClick={() => void add()} disabled={busy} className={buttonClass}>
+            {busy ? "Waiting…" : "Add passkey on this device"}
+          </button>
+        )}
+        <button type="button" onClick={() => void signOutOthers()} className="rounded-lg border border-border px-4 py-2 text-sm font-semibold hover:bg-muted">
+          Sign out other devices
+        </button>
+      </div>
+    </div>
   );
 }
 

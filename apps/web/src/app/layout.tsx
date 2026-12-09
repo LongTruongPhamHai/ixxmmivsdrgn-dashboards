@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { Inter } from "next/font/google";
 import { AuthProvider } from "@/lib/auth-context";
-import { PinGate } from "@/components/pin-gate";
+import { LockGate } from "@/components/lock-gate";
 import { ThemeProvider } from "@/components/theme-provider";
 import "./globals.css";
 
@@ -47,7 +47,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body className="font-sans antialiased bg-background text-foreground">
         <ThemeProvider>
           <AuthProvider>
-            <PinGate>{children}</PinGate>
+            <LockGate>{children}</LockGate>
           </AuthProvider>
         </ThemeProvider>
       </body>

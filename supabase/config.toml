@@ -1,0 +1,2 @@
+[functions.auth-device]
+verify_jwt = false
