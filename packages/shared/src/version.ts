@@ -1,6 +1,6 @@
 // Version chung của web và app Android. Tăng số này (và "version" + "versionCode" trong
 // apps/mobile/app.json) mỗi lần phát hành.
-export const APP_VERSION = "1.1.0";
+export const APP_VERSION = "1.2.0";
 
 /** Nội dung releases/latest.json trên Supabase Storage. */
 export interface Release {

@@ -4,7 +4,13 @@
   },
   "build": {
     "apk": {
-      "android": { "buildType": "apk" }
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_SUPABASE_URL": "https://eijfiiekrnzhyutmviiq.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_xFWzICbA2HC_G8aX52GqZA_8VoDoFKO"
+      }
     }
   }
 }

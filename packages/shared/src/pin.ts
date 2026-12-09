@@ -1,7 +1,7 @@
 // Khoá bằng mã PIN 6 số, dùng chung cho web và app.
-// - Đăng nhập bằng email + mật khẩu xong thì ghi lại thời điểm (markPasswordLogin).
-// - Trong 24 giờ sau đó, mở lại web/app chỉ cần nhập PIN.
-// - Quá 24 giờ, or nhập sai PIN quá 5 lần, thì đăng xuất và phải nhập lại mật khẩu.
+// - Mỗi máy chỉ đăng nhập bằng mật khẩu một lần; sau đó máy được nhớ, không hết hạn.
+// - Rời web/app quá RELOCK_AFTER_MS thì khoá lại: mở bằng PIN (app: vân tay, dự phòng PIN) or mật khẩu.
+// - Nhập sai PIN quá 5 lần thì đăng xuất và phải nhập lại mật khẩu.
 // PIN gắn với tài khoản: bản băm SHA-256 + salt lưu ở bảng user_pins, mỗi máy giữ thêm một bản sao
 // trong localStorage (dùng được khi offline). Tạo một lần, trình duyệt / máy mới không phải tạo lại.
 // Dùng localStorage: trình duyệt có sẵn, app có nhờ "expo-sqlite/localStorage/install".
@@ -9,13 +9,14 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export const PIN_LENGTH = 6;
-export const PIN_WINDOW_MS = 24 * 60 * 60 * 1000;
+/** Rời web/app lâu hơn mức này thì khoá lại. */
+export const RELOCK_AFTER_MS = 5 * 60 * 1000;
 export const PIN_MAX_TRIES = 5;
 
 /** Hàm băm chuỗi ra hex: web dùng crypto.subtle, app dùng expo-crypto. */
 export type HashFn = (text: string) => Promise<string>;
 
-export type PinStatus = "expired" | "needs-setup" | "locked";
+export type PinStatus = "needs-setup" | "locked";
 
 interface StoredPin {
   salt: string;
@@ -82,10 +83,10 @@ export function markPasswordLogin(uid: string) {
   localStorage.setItem(loginKey(uid), String(Date.now()));
 }
 
-/** Thời điểm hết 24 giờ, or null nếu chưa từng đăng nhập bằng mật khẩu trên máy này. */
-export function pinExpiresAt(uid: string): number | null {
+/** Vừa đăng nhập bằng mật khẩu (trong 2 phút) thì không hỏi PIN nữa. */
+export function justSignedIn(uid: string, now = Date.now()): boolean {
   const at = Number(localStorage.getItem(loginKey(uid)));
-  return at ? at + PIN_WINDOW_MS : null;
+  return !!at && now - at < 2 * 60 * 1000;
 }
 
 export async function pinStatus(sb: SupabaseClient, uid: string, now = Date.now()): Promise<PinStatus> {
@@ -94,8 +95,6 @@ export async function pinStatus(sb: SupabaseClient, uid: string, now = Date.now(
     cancelPasswordLogin();
     if (now - pending < 2 * 60 * 1000) markPasswordLogin(uid);
   }
-  const expires = pinExpiresAt(uid);
-  if (!expires || now >= expires) return "expired";
   return (await loadPin(sb, uid)) ? "locked" : "needs-setup";
 }
 
@@ -133,7 +132,7 @@ export async function checkPin(
 }
 
 /**
- * Xoá mốc 24 giờ và bản PIN trên máy này: lần sau phải nhập mật khẩu. Gọi khi đăng xuất.
+ * Xoá bản PIN trên máy này: lần sau phải nhập mật khẩu. Gọi khi đăng xuất.
  * PIN trên tài khoản vẫn giữ, đăng nhập lại thì chỉ cần nhập PIN cũ, không phải tạo lại.
  */
 export function clearPinLogin(uid: string) {

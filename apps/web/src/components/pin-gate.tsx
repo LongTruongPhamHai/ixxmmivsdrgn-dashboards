@@ -7,7 +7,8 @@ import {
   checkPin,
   isValidPin,
   markPasswordLogin,
-  pinExpiresAt,
+  RELOCK_AFTER_MS,
+  justSignedIn,
   pinStatus,
   setPin,
   type HashFn,
@@ -20,8 +21,10 @@ export const sha256: HashFn = async (text) => {
   return Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, "0")).join("");
 };
 
-// Đã mở khoá trong tab này thì tải lại trang không phải nhập lại PIN.
-const unlockedKey = (uid: string) => `pin-unlocked:${uid}`;
+// Lần cuối web còn được dùng (đang mở khoá). Rời quá RELOCK_AFTER_MS thì khoá lại; chung cho mọi tab.
+const seenKey = (uid: string) => `pin-seen:${uid}`;
+const touch = (uid: string) => localStorage.setItem(seenKey(uid), String(Date.now()));
+const recentlySeen = (uid: string) => Date.now() - Number(localStorage.getItem(seenKey(uid))) < RELOCK_AFTER_MS;
 
 // Các trang này tự lo đăng nhập, không chặn bằng PIN.
 const OPEN_PATHS = ["/login", "/reset-password"];
@@ -50,30 +53,18 @@ export function PinGate({ children }: { children: ReactNode }) {
         retry = setTimeout(evaluate, 3000);
         return;
       }
-      if (status === "expired") {
-        sessionStorage.removeItem(unlockedKey(uid));
-        void supabase.auth.signOut();
-        return setScreen("open"); // trang chủ sẽ chuyển về /login
-      }
       if (status === "needs-setup") return setScreen("setup");
-      setScreen(sessionStorage.getItem(unlockedKey(uid)) ? "open" : "locked");
+      setScreen(recentlySeen(uid) || justSignedIn(uid) ? "open" : "locked");
     };
     void evaluate();
-
-    // Đang mở trang mà hết 24 giờ thì cũng đăng xuất.
-    const expires = pinExpiresAt(uid);
-    const timer = expires ? window.setTimeout(evaluate, Math.max(0, expires - Date.now()) + 1000) : undefined;
-    return () => {
-      window.clearTimeout(timer);
-      clearTimeout(retry);
-    };
+    return () => clearTimeout(retry);
   }, [uid, loading, skip]);
 
-  if (skip || screen === "open") return <>{children}</>;
+  if (skip || screen === "open") return <Seen uid={uid} onAway={() => setScreen("locked")}>{children}</Seen>;
   if (screen === "loading" || !uid) return null;
 
   const unlock = () => {
-    sessionStorage.setItem(unlockedKey(uid), "1");
+    touch(uid);
     setScreen("open");
   };
 
@@ -97,11 +88,31 @@ export function PinGate({ children }: { children: ReactNode }) {
       onPassword={async (password) => {
         const { error } = await supabase.auth.signInWithPassword({ email: user?.email ?? "", password });
         if (error) return error.message === "Invalid login credentials" ? "Wrong password." : error.message;
-        markPasswordLogin(uid); // tính lại 24 giờ
+        markPasswordLogin(uid);
         unlock();
       }}
     />
   );
+}
+
+/** Đang mở khoá: ghi lại lúc còn dùng; quay lại sau hơn RELOCK_AFTER_MS thì khoá. */
+function Seen({ uid, onAway, children }: { uid?: string; onAway: () => void; children: ReactNode }) {
+  useEffect(() => {
+    if (!uid) return;
+    touch(uid);
+    const beat = window.setInterval(() => document.visibilityState === "visible" && touch(uid), 30_000);
+    const onVisible = () => {
+      if (document.visibilityState === "hidden") return touch(uid);
+      if (recentlySeen(uid)) touch(uid);
+      else onAway();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.clearInterval(beat);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [uid, onAway]);
+  return <>{children}</>;
 }
 
 function PinScreen({
@@ -174,10 +185,10 @@ function PinScreen({
     usePassword ? "Enter password" : mode === "locked" ? "Enter PIN" : first === null ? "Create a 6-digit PIN" : "Confirm PIN";
   const hint =
     usePassword
-      ? "Signing in with your password also restarts the 24-hour PIN window."
+      ? "Unlock with your account password."
       : mode === "locked"
-      ? "For 24 hours after a password sign-in, your PIN is enough."
-      : "You only create it once. It works on every device for 24 hours after a password sign-in.";
+      ? "Locked after 5 minutes away."
+      : "You only create it once. Use it to unlock this app on any device.";
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-muted/30 p-4">

@@ -9,7 +9,7 @@ import {
   compareVersions,
   getLatestRelease,
   isValidPin,
-  pinExpiresAt,
+ 
   setPin,
 } from "@notebook/shared";
 import { sha256 } from "@/components/pin-gate";
@@ -141,12 +141,6 @@ function PasswordForm({ c }: { c: Colors }) {
   );
 }
 
-function formatLeft(ms: number) {
-  const h = Math.floor(ms / 3_600_000);
-  const m = Math.floor((ms % 3_600_000) / 60_000);
-  return h > 0 ? `${h} h ${m} min` : `${m} min`;
-}
-
 function PinForm({ c, uid }: { c: Colors; uid: string }) {
   const [oldPin, setOldPin] = useState("");
   const [newPin, setNewPin] = useState("");
@@ -154,8 +148,6 @@ function PinForm({ c, uid }: { c: Colors; uid: string }) {
   const [ok, setOk] = useState("");
   const [busy, setBusy] = useState(false);
   const input = [styles.input, styles.pin, { borderColor: c.border, color: c.text, backgroundColor: c.muted }];
-  const expires = pinExpiresAt(uid);
-  const [now] = useState(() => Date.now()); // tính từ lúc mở màn hình; lệch vài phút không sao
 
   const digits = (set: (v: string) => void) => (t: string) => set(t.replace(/\D/g, "").slice(0, PIN_LENGTH));
 
@@ -188,9 +180,7 @@ function PinForm({ c, uid }: { c: Colors; uid: string }) {
   return (
     <>
       <Text style={{ color: c.subtle, fontSize: 13 }}>
-        {expires && expires > now
-          ? `${formatLeft(expires - now)} left before you must sign in with your password again.`
-          : "PIN session has expired."}
+        This device stays signed in. After 5 minutes away, unlock with your PIN or password.
       </Text>
       <TextInput style={input} placeholder="Current PIN" placeholderTextColor={c.subtle} keyboardType="number-pad" secureTextEntry maxLength={PIN_LENGTH} value={oldPin} onChangeText={digits(setOldPin)} />
       <TextInput style={input} placeholder="New PIN" placeholderTextColor={c.subtle} keyboardType="number-pad" secureTextEntry maxLength={PIN_LENGTH} value={newPin} onChangeText={digits(setNewPin)} />

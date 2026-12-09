@@ -2,8 +2,11 @@ import React, { useEffect, useRef, useState, type ReactNode } from "react";
 import { AppState, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import * as Crypto from "expo-crypto";
+import * as LocalAuthentication from "expo-local-authentication";
 import {
   PIN_LENGTH,
+  RELOCK_AFTER_MS,
+  justSignedIn,
   checkPin,
   isValidPin,
   markPasswordLogin,
@@ -17,8 +20,6 @@ import { useColors } from "@/lib/theme";
 
 export const sha256: HashFn = (text) => Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, text);
 
-// Rời app lâu hơn mức này thì khoá lại khi quay về.
-const RELOCK_AFTER_MS = 60 * 1000;
 
 type Screen = "open" | "setup" | "locked";
 
@@ -42,11 +43,8 @@ export function PinGate({ children }: { children: ReactNode }) {
         retry = setTimeout(evaluate, 3000);
         return;
       }
-      if (status === "expired") {
-        void supabase.auth.signOut(); // index sẽ chuyển về màn đăng nhập
-        return setScreen("open");
-      }
       if (status === "needs-setup") return setScreen("setup");
+      if (justSignedIn(uid)) unlocked.current = true;
       setScreen(unlocked.current ? "open" : "locked");
     };
     void evaluate();
@@ -89,10 +87,11 @@ export function PinGate({ children }: { children: ReactNode }) {
           return "Too many wrong tries. Sign in with your password again.";
         } else return `Wrong PIN. ${r.left} tries left.`;
       }}
+      onBiometric={unlock}
       onPassword={async (password) => {
         const { error } = await supabase.auth.signInWithPassword({ email: session?.user.email ?? "", password });
         if (error) return error.message === "Invalid login credentials" ? "Wrong password." : error.message;
-        markPasswordLogin(uid); // tính lại 24 giờ
+        markPasswordLogin(uid);
         unlock();
       }}
     />
@@ -105,17 +104,35 @@ function PinScreen({
   onSetup,
   onCheck,
   onPassword,
+  onBiometric,
 }: {
   mode: "setup" | "locked";
   email: string;
   onSetup: (pin: string) => Promise<void>;
   onCheck: (pin: string) => Promise<string | undefined>;
   onPassword: (password: string) => Promise<string | undefined>;
+  onBiometric: () => void;
 }) {
   // Màn khoá: mở bằng PIN hoặc bằng mật khẩu
   const [method, setMethod] = useState<"pin" | "password">("pin");
   const [password, setPassword] = useState("");
   const usePassword = mode === "locked" && method === "password";
+
+  // Vân tay / khuôn mặt: tự hỏi khi màn khoá hiện; huỷ thì nhập PIN.
+  const [bio, setBio] = useState(false);
+  const askBiometric = async () => {
+    const r = await LocalAuthentication.authenticateAsync({ promptMessage: "Unlock", cancelLabel: "Use PIN" });
+    if (r.success) onBiometric();
+  };
+  useEffect(() => {
+    if (mode !== "locked") return;
+    void (async () => {
+      const ok = (await LocalAuthentication.hasHardwareAsync()) && (await LocalAuthentication.isEnrolledAsync());
+      setBio(ok);
+      if (ok) void askBiometric();
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode]);
   const submitPassword = async () => {
     if (!password || busy) return;
     setError("");
@@ -167,10 +184,10 @@ function PinScreen({
   const title = usePassword ? "Enter password" : mode === "locked" ? "Enter PIN" : first === null ? "Create a 6-digit PIN" : "Confirm PIN";
   const hint =
     usePassword
-      ? "Signing in with your password also restarts the 24-hour PIN window."
+      ? "Unlock with your account password."
       : mode === "locked"
-      ? "For 24 hours after a password sign-in, your PIN is enough."
-      : "You only create it once. It works on every device for 24 hours after a password sign-in.";
+      ? "Locked after 5 minutes away."
+      : "You only create it once. Use it to unlock this app on any device.";
 
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
@@ -246,6 +263,11 @@ function PinScreen({
         </>
         )}
 
+        {mode === "locked" && bio && !usePassword && (
+          <Pressable onPress={() => void askBiometric()} hitSlop={8} style={{ alignSelf: "center", padding: 8 }}>
+            <Text style={{ color: c.primary, fontWeight: "700" }}>Use fingerprint / face</Text>
+          </Pressable>
+        )}
         {mode === "locked" && (
           <Pressable onPress={() => void supabase.auth.signOut()} hitSlop={8} style={{ alignSelf: "center", padding: 8 }}>
             <Text style={{ color: c.subtle, fontWeight: "600" }}>Sign out</Text>

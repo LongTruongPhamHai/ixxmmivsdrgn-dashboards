@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { LogOut } from "lucide-react";
-import { PIN_LENGTH, checkPin, isValidPin, pinExpiresAt, setPin } from "@notebook/shared";
+import { PIN_LENGTH, checkPin, isValidPin, setPin } from "@notebook/shared";
 import { AppShell } from "@/components/app-shell";
 import { AndroidDownload, VersionLabel } from "@/components/android-download";
 import { DataTransfer } from "@/components/data-transfer";
@@ -126,26 +126,13 @@ function PasswordForm() {
   );
 }
 
-function formatLeft(ms: number) {
-  const h = Math.floor(ms / 3_600_000);
-  const m = Math.floor((ms % 3_600_000) / 60_000);
-  return h > 0 ? `${h} h ${m} min` : `${m} min`;
-}
-
 function PinForm({ uid }: { uid: string }) {
   const [oldPin, setOldPin] = useState("");
   const [newPin, setNewPin] = useState("");
   const [error, setError] = useState("");
   const [ok, setOk] = useState("");
   const [busy, setBusy] = useState(false);
-  const [now, setNow] = useState(() => Date.now());
 
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 60_000);
-    return () => clearInterval(t);
-  }, []);
-
-  const expires = pinExpiresAt(uid);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -191,9 +178,7 @@ function PinForm({ uid }: { uid: string }) {
   return (
     <form onSubmit={submit} className="space-y-3">
       <p className="text-xs text-muted-foreground">
-        {expires && expires > now
-          ? `${formatLeft(expires - now)} left before you must sign in with your password again.`
-          : "PIN session has expired."}
+        This device stays signed in. After 5 minutes away, unlock with your PIN or password.
       </p>
       <div className="grid gap-3 sm:grid-cols-2">
         {pinInput("Current PIN", oldPin, setOldPin)}
