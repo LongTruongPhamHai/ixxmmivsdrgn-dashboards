@@ -50,3 +50,19 @@ export function dayText(day: DayView): string {
   const p = dayParts(day);
   return [p.title, "", "[TODO]", ...p.tasks, "", "[LOG]", ...p.entries, "", "[REVIEW]", p.review].join("\n").trim() + "\n";
 }
+
+/** Tổng kết nhanh một ngày: số task xong / tổng (bỏ task đã huỷ), task chưa xong, số log, có review không. */
+export function dayStats(day: DayView) {
+  const active = day.tasks.filter((t) => t.status !== "dropped");
+  const unfinished = orderTasks(active.filter((t) => t.status !== "done")).map((t) => t.title);
+  const entries = day.entries.filter((e) => !e.deleted_at);
+  const review = day.log?.review?.trim() ?? "";
+  return {
+    done: active.length - unfinished.length,
+    total: active.length,
+    unfinished,
+    entries: [...entries].sort((a, b) => a.logged_at.localeCompare(b.logged_at)).map((e) => ({ time: hhmm.format(new Date(e.logged_at)), text: e.text })),
+    review,
+    empty: !active.length && !entries.length && !review,
+  };
+}

@@ -11,6 +11,8 @@ import {
   saveGoal,
   todayVN,
   formatDate,
+  parseYears,
+  yearsLabel,
   parseDateInput,
   datePlaceholder,
   type Goal,
@@ -130,6 +132,9 @@ export default function GoalsScreen() {
                         </>
                       )}
                     </View>
+                    {g.years_from != null && !done && !dropped && (
+                      <Text style={{ color: c.subtle, fontSize: 11, fontWeight: "600" }}>⏳ ~{yearsLabel(g)} years</Text>
+                    )}
                     {left !== null && !done && !dropped && (
                       <Text style={{ color: left < 0 ? c.danger : c.subtle, fontSize: 11, fontWeight: "600" }}>
                         🎯 {formatDate(g.target_date!)} · {left < 0 ? `${-left} days overdue` : `${left} days left`}
@@ -159,6 +164,7 @@ function NewGoal({ c }: { c: Colors }) {
   const [category, setCategory] = useState<string>("finance");
   const [title, setTitle] = useState("");
   const [target, setTarget] = useState("");
+  const [years, setYears] = useState("");
   const [notes, setNotes] = useState("");
   const [error, setError] = useState("");
 
@@ -166,10 +172,13 @@ function NewGoal({ c }: { c: Colors }) {
     if (!title.trim()) return setError("Enter a goal");
     const date = parseDate(target);
     if (date === undefined) return setError(`Target date: ${datePlaceholder()}`);
+    const yrs = parseYears(years);
+    if (!yrs) return setError("Years: 3 or 3-5");
     try {
-      await saveGoal(supabase, { category, title: title.trim(), target_date: date, notes: notes.trim() });
+      await saveGoal(supabase, { category, title: title.trim(), target_date: date, ...yrs, notes: notes.trim() });
       setTitle("");
       setTarget("");
+      setYears("");
       setNotes("");
       setError("");
       refresh();
@@ -195,6 +204,7 @@ function NewGoal({ c }: { c: Colors }) {
         ))}
       </View>
       <TextInput value={title} onChangeText={setTitle} placeholder="e.g. Save 200 million VND" placeholderTextColor={c.subtle} style={[styles.input, { borderColor: c.border, color: c.text }]} />
+      <TextInput value={years} onChangeText={setYears} placeholder="Estimated years, e.g. 3-5 (optional)" placeholderTextColor={c.subtle} keyboardType="numbers-and-punctuation" style={[styles.input, { borderColor: c.border, color: c.text }]} />
       <TextInput value={target} onChangeText={setTarget} placeholder={`Target date ${datePlaceholder()} (optional)`} placeholderTextColor={c.subtle} keyboardType="numbers-and-punctuation" style={[styles.input, { borderColor: c.border, color: c.text }]} />
       <TextInput value={notes} onChangeText={setNotes} placeholder="Why it matters, plan… (optional)" placeholderTextColor={c.subtle} multiline style={[styles.input, { borderColor: c.border, color: c.text, minHeight: 60 }]} />
       {!!error && <Text style={{ color: c.danger, fontSize: 12 }}>{error}</Text>}

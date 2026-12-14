@@ -13,6 +13,7 @@ import { DailyTasks } from "@/components/notebook/daily-tasks";
 import { TaskSearch } from "@/components/notebook/task-search";
 import { DayExport } from "@/components/notebook/day-export";
 import { IncomeReminder } from "@/components/income-reminder";
+import { YesterdayCard } from "@/components/notebook/yesterday-card";
 
 export default function HomePage() {
   return (
@@ -90,6 +91,7 @@ function Notebook() {
         </div>
       </header>
 
+      {isToday && <YesterdayCard onOpen={setDate} />}
       {isToday && <IncomeReminder />}
 
       {dailyOpen && (

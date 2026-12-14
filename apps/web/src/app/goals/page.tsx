@@ -11,6 +11,8 @@ import {
   saveGoal,
   todayVN,
   formatDate,
+  parseYears,
+  yearsLabel,
   type Goal,
   type GoalInput,
 } from "@notebook/shared";
@@ -127,7 +129,9 @@ function GoalForm({ goal, onSave, onCancel }: { goal: Goal | null; onSave: (d: G
   const [title, setTitle] = useState(goal?.title ?? "");
   const [category, setCategory] = useState(goal?.category ?? "finance");
   const [target, setTarget] = useState(goal?.target_date ?? "");
+  const [years, setYears] = useState(goal ? yearsLabel(goal) : "");
   const [notes, setNotes] = useState(goal?.notes ?? "");
+  const yrs = parseYears(years);
 
   return (
     <form
@@ -135,9 +139,9 @@ function GoalForm({ goal, onSave, onCancel }: { goal: Goal | null; onSave: (d: G
       className="space-y-3"
       onSubmit={(e) => {
         e.preventDefault();
-        if (!title.trim()) return;
-        onSave({ title: title.trim(), category, target_date: target || null, notes: notes.trim() }, goal?.id);
-        if (!goal) (setTitle(""), setTarget(""), setNotes(""));
+        if (!title.trim() || !yrs) return;
+        onSave({ title: title.trim(), category, target_date: target || null, ...yrs, notes: notes.trim() }, goal?.id);
+        if (!goal) (setTitle(""), setTarget(""), setYears(""), setNotes(""));
       }}
     >
       <p className="text-sm font-semibold">{goal ? "Edit goal" : "New goal"}</p>
@@ -150,6 +154,13 @@ function GoalForm({ goal, onSave, onCancel }: { goal: Goal | null; onSave: (d: G
           ))}
         </select>
         <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Save 200 million VND" className={cn(input, "min-w-0 flex-1")} />
+        <input
+          value={years}
+          onChange={(e) => setYears(e.target.value)}
+          placeholder="Years, e.g. 3-5"
+          title="Estimated years to reach it (optional): 3 or 3-5"
+          className={cn(input, "w-32", !yrs && "border-rose-500")}
+        />
         <input type="date" value={target} onChange={(e) => setTarget(e.target.value)} title="Target date (optional)" className={input} />
       </div>
       <textarea
@@ -222,6 +233,9 @@ function GoalItem({ goal: g, sel, onPatch, onEdit, onDelete }: { goal: Goal; sel
         />
         <span className="w-9 text-right text-xs font-semibold tabular-nums">{progress}%</span>
       </div>
+      {g.years_from != null && !done && !dropped && (
+        <p className="text-[11px] font-semibold text-muted-foreground">⏳ ~{yearsLabel(g)} years</p>
+      )}
       {left !== null && !done && !dropped && (
         <p className={cn("text-[11px] font-semibold", left < 0 ? "text-rose-500" : "text-muted-foreground")}>
           🎯 {formatDate(g.target_date!)} · {left < 0 ? `${-left} days overdue` : `${left} days left`}
