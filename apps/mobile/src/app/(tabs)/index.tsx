@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Share, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Pressable } from "@/components/ui/pressable";
+import { IncomeReminder } from "@/components/income-reminder";
 import { useLocalSearchParams } from "expo-router";
 import * as Clipboard from "expo-clipboard";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -98,6 +99,7 @@ function Notebook({ initialDate }: { initialDate?: string }) {
           keyboardShouldPersistTaps="handled"
           refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} />}
         >
+          {isToday && <IncomeReminder />}
           <TaskSearch c={c} onPick={setDate} />
 
           {dailyOpen && (

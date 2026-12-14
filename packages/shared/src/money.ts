@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { DateString } from "./date";
+import { todayVN, type DateString } from "./date";
 
 // Thu chi cá nhân, chỉ VND (số nguyên đồng).
 
@@ -10,6 +10,8 @@ export interface MoneyCategory {
   kind: MoneyKind;
   name: string;
   icon: string;
+  /** Thu nhập: ngày thường nhận trong tháng (1–31), để nhắc kê khai. */
+  pay_day?: number | null;
   sort_order: number;
   deleted_at: string | null;
 }
@@ -85,7 +87,7 @@ export async function getMoneyCategories(sb: SupabaseClient): Promise<MoneyCateg
 
 export async function saveMoneyCategory(
   sb: SupabaseClient,
-  c: Pick<MoneyCategory, "kind" | "name" | "icon"> & { sort_order?: number },
+  c: Partial<Pick<MoneyCategory, "kind" | "name" | "icon" | "pay_day">> & { sort_order?: number },
   id?: string,
 ): Promise<MoneyCategory> {
   const q = id ? sb.from("money_categories").update(c).eq("id", id) : sb.from("money_categories").insert(c);
@@ -179,4 +181,25 @@ export function moneyStats(txs: Transaction[], categories: MoneyCategory[], budg
 export async function getMoneySummary(sb: SupabaseClient, from: DateString, to: DateString): Promise<MoneyStats> {
   const [txs, cats] = await Promise.all([getTransactions(sb, from, to), getMoneyCategories(sb)]);
   return moneyStats(txs, cats);
+}
+
+/**
+ * Khoản thu nhập đã tới ngày nhận trong tháng này mà chưa ghi giao dịch nào: dùng để nhắc kê khai.
+ * Ngày nhận lớn hơn số ngày của tháng thì tính là ngày cuối tháng.
+ */
+export async function getDueIncome(sb: SupabaseClient): Promise<(MoneyCategory & { pay_day: number })[]> {
+  const today = todayVN();
+  const { from, to } = monthRange(today.slice(0, 7));
+  const lastDay = Number(to.slice(8, 10));
+  const day = Number(today.slice(8, 10));
+  const cats = unwrap(
+    await sb.from("money_categories").select("*").eq("kind", "income").is("deleted_at", null).not("pay_day", "is", null),
+  ) as (MoneyCategory & { pay_day: number })[];
+  const due = cats.filter((c) => day >= Math.min(c.pay_day, lastDay));
+  if (!due.length) return [];
+  const got = unwrap(
+    await sb.from("transactions").select("category_id").eq("kind", "income").gte("spent_on", from).lte("spent_on", to),
+  ) as { category_id: string | null }[];
+  const seen = new Set(got.map((t) => t.category_id));
+  return due.filter((c) => !seen.has(c.id));
 }

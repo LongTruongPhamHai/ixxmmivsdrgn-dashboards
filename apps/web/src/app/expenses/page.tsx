@@ -25,6 +25,7 @@ import {
   type Transaction,
 } from "@notebook/shared";
 import { AppShell } from "@/components/app-shell";
+import { IncomeReminder } from "@/components/income-reminder";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 
@@ -97,9 +98,11 @@ function ExpensesView() {
           onClick={() => setShowSettings(!showSettings)}
           className="flex items-center gap-1 rounded-lg border border-border px-2.5 py-1.5 text-xs font-semibold hover:bg-muted"
         >
-          <Settings2 className="h-3.5 w-3.5" /> Categories & budgets
+          <Settings2 className="h-3.5 w-3.5" /> Categories, budgets & paydays
         </button>
       </header>
+
+      <IncomeReminder link={false} refreshKey={txs} />
 
       {error && (
         <p className="rounded-lg border border-destructive/20 bg-destructive/10 px-4 py-3 text-xs font-semibold text-destructive">{error}</p>
@@ -351,7 +354,7 @@ function Settings({
       {(["expense", "income"] as const).map((kind) => (
         <div key={kind} className="space-y-2">
           <h2 className="text-sm font-bold uppercase tracking-wider text-muted-foreground">
-            {kind === "expense" ? "Expense categories · monthly budget" : "Income categories"}
+            {kind === "expense" ? "Expense categories · monthly budget" : "Income categories · payday (day of month)"}
           </h2>
           {cats
             .filter((c) => c.kind === kind && !c.deleted_at)
@@ -370,6 +373,22 @@ function Settings({
                   aria-label="Name"
                 />
                 {kind === "expense" && <BudgetInput value={budgetOf(c.id)} onSave={(v) => run(setBudget(supabase, c.id, v))} small />}
+                {kind === "income" && (
+                  <input
+                    type="number"
+                    min={1}
+                    max={31}
+                    defaultValue={c.pay_day ?? ""}
+                    placeholder="Day"
+                    title="Usual payday (day of month): you get a reminder from that day until it is logged"
+                    onBlur={(e) => {
+                      const v = e.target.value ? Math.min(31, Math.max(1, Math.round(Number(e.target.value)))) : null;
+                      if (v !== (c.pay_day ?? null)) run(saveMoneyCategory(supabase, { pay_day: v }, c.id));
+                    }}
+                    className="w-20 rounded-lg border border-border bg-background px-2 py-1 text-sm"
+                    aria-label="Payday"
+                  />
+                )}
                 <button
                   type="button"
                   aria-label={`Delete ${c.name}`}

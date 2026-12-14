@@ -1,6 +1,8 @@
 import { useMemo, useState } from "react";
 import { Alert, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Pressable } from "@/components/ui/pressable";
+import { IncomeReminder } from "@/components/income-reminder";
+import { syncPayReminders } from "@/lib/reminder";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -95,6 +97,7 @@ export default function ExpensesScreen() {
         keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={txq.isRefetching} onRefresh={() => void refreshMoney()} />}
       >
+        <IncomeReminder link={false} />
         {!!err && <Text style={{ color: c.danger }}>{(err as Error).message}</Text>}
 
         <View style={styles.grid}>
@@ -320,7 +323,7 @@ function Settings({ c, cats, budgets }: { c: Colors; cats: MoneyCategory[]; budg
       {(["expense", "income"] as const).map((kind) => (
         <View key={kind} style={{ gap: 8 }}>
           <Text style={[styles.cardTitle, { color: c.subtle, marginTop: 8 }]}>
-            {kind === "expense" ? "Expense categories · budget" : "Income categories"}
+            {kind === "expense" ? "Expense categories · budget" : "Income categories · payday"}
           </Text>
           {cats
             .filter((x) => x.kind === kind && !x.deleted_at)
@@ -343,6 +346,22 @@ function Settings({ c, cats, budgets }: { c: Colors; cats: MoneyCategory[]; budg
                   style={[input, { flex: 1 }]}
                 />
                 {kind === "expense" && <BudgetInput c={c} small value={budgetOf(x.id)} onSave={(v) => run(setBudget(supabase, x.id, v))} />}
+                {kind === "income" && (
+                  <TextInput
+                    defaultValue={x.pay_day ? String(x.pay_day) : ""}
+                    placeholder="Day"
+                    placeholderTextColor={c.subtle}
+                    keyboardType="number-pad"
+                    maxLength={2}
+                    onEndEditing={(e) => {
+                      const t = e.nativeEvent.text.trim();
+                      const v = t ? Math.min(31, Math.max(1, Number(t) || 1)) : null;
+                      if (v !== (x.pay_day ?? null))
+                        run(saveMoneyCategory(supabase, { pay_day: v }, x.id).then(() => syncPayReminders().catch(() => {})));
+                    }}
+                    style={[input, { width: 56, textAlign: "center" }]}
+                  />
+                )}
                 <Pressable
                   hitSlop={8}
                   onPress={() =>

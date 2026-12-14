@@ -12,6 +12,7 @@ import { ReviewForm } from "@/components/notebook/review-form";
 import { DailyTasks } from "@/components/notebook/daily-tasks";
 import { TaskSearch } from "@/components/notebook/task-search";
 import { DayExport } from "@/components/notebook/day-export";
+import { IncomeReminder } from "@/components/income-reminder";
 
 export default function HomePage() {
   return (
@@ -88,6 +89,8 @@ function Notebook() {
           </button>
         </div>
       </header>
+
+      {isToday && <IncomeReminder />}
 
       {dailyOpen && (
         <section className="space-y-3 rounded-2xl border border-primary/30 bg-card p-4 sm:p-5">
