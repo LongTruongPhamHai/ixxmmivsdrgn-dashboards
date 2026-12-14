@@ -25,6 +25,7 @@ import {
   type Transaction,
 } from "@notebook/shared";
 import { AppShell } from "@/components/app-shell";
+import { SelectBar, SelectBox, useSelection } from "@/components/select-bar";
 import { IncomeReminder } from "@/components/income-reminder";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
@@ -76,6 +77,16 @@ function ExpensesView() {
     } catch (e) {
       fail(e);
     }
+  };
+
+  const sel = useSelection();
+  const removeMany = async (ids: string[]) => {
+    try {
+      await Promise.all(ids.map((id) => deleteTransaction(supabase, id)));
+    } catch (e) {
+      fail(e);
+    }
+    loadTxs();
   };
 
   const budgetLeft = stats.totalBudget !== null ? stats.totalBudget - stats.expense : null;
@@ -172,7 +183,10 @@ function ExpensesView() {
         </section>
 
         <section className="space-y-4 rounded-2xl border border-border bg-card p-4 sm:p-5">
-          <h2 className="text-sm font-bold uppercase tracking-wider text-muted-foreground">Transactions</h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="flex-1 text-sm font-bold uppercase tracking-wider text-muted-foreground">Transactions</h2>
+            <SelectBar sel={sel} allIds={(txs ?? []).map((t) => t.id)} onDelete={removeMany} noun="transaction" />
+          </div>
           {txs === null && <p className="text-sm text-muted-foreground">Loading…</p>}
           {txs?.length === 0 && <p className="text-sm text-muted-foreground">Nothing recorded this month.</p>}
           {byDay.map(([day, list]) => {
@@ -186,7 +200,12 @@ function ExpensesView() {
                 {list.map((t) => {
                   const c = t.category_id ? catById.get(t.category_id) : undefined;
                   return (
-                    <div key={t.id} className="group flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-muted/40">
+                    <div
+                      key={t.id}
+                      onClick={() => sel.on && sel.toggle(t.id)}
+                      className={cn("group flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-muted/40", sel.on && "cursor-pointer", sel.has(t.id) && "bg-primary/5")}
+                    >
+                      <SelectBox sel={sel} id={t.id} />
                       <span>{c?.icon ?? "•"}</span>
                       <span className="min-w-0 flex-1 truncate">
                         {t.note || c?.name || "—"}
@@ -343,6 +362,8 @@ function Settings({
   onError: (e: unknown) => void;
 }) {
   const run = (p: Promise<unknown>) => p.then(onChange, onError);
+  const selE = useSelection();
+  const selI = useSelection();
   const budgetOf = (id: string | null) => budgets.find((b) => b.category_id === id)?.amount;
 
   return (
@@ -353,13 +374,22 @@ function Settings({
       </div>
       {(["expense", "income"] as const).map((kind) => (
         <div key={kind} className="space-y-2">
-          <h2 className="text-sm font-bold uppercase tracking-wider text-muted-foreground">
-            {kind === "expense" ? "Expense categories · monthly budget" : "Income categories · payday (day of month)"}
-          </h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="flex-1 text-sm font-bold uppercase tracking-wider text-muted-foreground">
+              {kind === "expense" ? "Expense categories · monthly budget" : "Income categories · payday (day of month)"}
+            </h2>
+            <SelectBar
+              sel={kind === "expense" ? selE : selI}
+              allIds={cats.filter((c) => c.kind === kind && !c.deleted_at).map((c) => c.id)}
+              onDelete={(ids) => run(Promise.all(ids.map((id) => deleteMoneyCategory(supabase, id))))}
+              noun="category"
+            />
+          </div>
           {cats
             .filter((c) => c.kind === kind && !c.deleted_at)
             .map((c) => (
               <div key={c.id} className="flex items-center gap-2">
+                <SelectBox sel={kind === "expense" ? selE : selI} id={c.id} />
                 <input
                   defaultValue={c.icon}
                   onBlur={(e) => e.target.value.trim() && e.target.value !== c.icon && run(saveMoneyCategory(supabase, { kind, name: c.name, icon: e.target.value.trim() }, c.id))}

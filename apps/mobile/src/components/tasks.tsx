@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Modal, StyleSheet, Text, TextInput, View } from "react-native";
 import { Pressable } from "@/components/ui/pressable";
 import { PopIn } from "@/components/ui/fade-in";
+import { SelectBar, SelectBox, useSelection } from "@/components/ui/select";
 import { addDays, daysBetween, orderTasks, suggestTaskTitles, todayVN, type Task, type TaskPriority } from "@notebook/shared";
 import type { Colors } from "@/lib/theme";
 import { inlineMarkdown } from "./markdown";
@@ -64,9 +65,13 @@ export function TaskSection({ tasks, editable, api, c }: Props) {
   };
 
   const sorted = orderTasks(tasks);
+  const sel = useSelection();
 
   return (
     <View style={{ gap: 6 }}>
+      {editable && (
+        <SelectBar c={c} sel={sel} allIds={tasks.map((t) => t.id)} noun="task" onDelete={(ids) => ids.forEach((id) => api.deleteTask(id))} />
+      )}
       {editable && (
         <TextInput
           value={title}
@@ -153,10 +158,12 @@ export function TaskSection({ tasks, editable, api, c }: Props) {
         return (
           <Pressable
             key={task.id}
-            onLongPress={() => editable && setMenuFor(task)}
+            onLongPress={() => editable && !sel.on && setMenuFor(task)}
+            onPress={sel.on ? () => sel.toggle(task.id) : undefined}
             style={({ pressed }) => [styles.row, pressed && { backgroundColor: c.muted }]}
           >
-            <Pressable
+            <SelectBox c={c} sel={sel} id={task.id} />
+            {!sel.on && <Pressable
               hitSlop={10}
               disabled={!editable || dropped || moved}
               onPress={() => api.updateTask(task.id, { status: done ? "todo" : "done" })}
@@ -169,7 +176,7 @@ export function TaskSection({ tasks, editable, api, c }: Props) {
               ]}
             >
               {done && <PopIn><Text style={{ color: c.onPrimary, fontWeight: "700" }}>✓</Text></PopIn>}
-            </Pressable>
+            </Pressable>}
 
             <Text
               numberOfLines={2}

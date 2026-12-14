@@ -1,5 +1,6 @@
 "use client";
 
+import { SelectBar, SelectBox, useSelection } from "@/components/select-bar";
 import { useRef, useState } from "react";
 import { Trash2 } from "lucide-react";
 import { addEntry, deleteEntry, formatTimeVN, updateEntry, type LogEntry } from "@notebook/shared";
@@ -60,8 +61,21 @@ export function EntryList({ entries, editable, onEntriesChange, onError }: Props
     }
   };
 
+  const sel = useSelection();
+  const removeMany = async (ids: string[]) => {
+    const before = entries;
+    onEntriesChange(entries.filter((x) => !ids.includes(x.id)));
+    try {
+      await Promise.all(ids.map((id) => deleteEntry(supabase, id)));
+    } catch (e) {
+      onEntriesChange(before);
+      fail(e);
+    }
+  };
+
   return (
     <div className="space-y-3">
+      {editable && <SelectBar sel={sel} allIds={entries.map((x) => x.id)} onDelete={removeMany} noun="log line" className="justify-end" />}
       {entries.length === 0 && (
         <p className="py-4 text-center text-sm text-muted-foreground">
           {editable ? "No log lines today yet." : "No log on this day."}
@@ -73,6 +87,7 @@ export function EntryList({ entries, editable, onEntriesChange, onError }: Props
           <li key={entry.id} className="group relative">
             <span className="absolute -left-[21px] top-1.5 h-2 w-2 rounded-full bg-primary/60" />
             <div className="flex items-start gap-3">
+              <SelectBox sel={sel} id={entry.id} />
               <time className="mt-0.5 shrink-0 font-mono text-xs text-muted-foreground">
                 {formatTimeVN(entry.logged_at)}
               </time>

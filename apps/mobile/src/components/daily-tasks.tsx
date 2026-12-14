@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Alert, StyleSheet, Text, TextInput, View } from "react-native";
 import { Pressable } from "@/components/ui/pressable";
+import { SelectBar, SelectBox, useSelection, type Selection } from "@/components/ui/select";
 import { useQuery } from "@tanstack/react-query";
 import {
   addRecurringTask,
@@ -88,6 +89,7 @@ export function DailyTasks({ c }: { c: Colors }) {
     });
   };
 
+  const sel = useSelection();
   return (
     <View style={{ gap: 10 }}>
       <View style={{ flexDirection: "row", gap: 8 }}>
@@ -112,14 +114,21 @@ export function DailyTasks({ c }: { c: Colors }) {
       {!!(err || error) && <Text style={{ color: c.danger }}>{err || (error as Error).message}</Text>}
 
       {data?.length === 0 && <Text style={{ color: c.subtle }}>No daily tasks yet.</Text>}
+      <SelectBar
+        c={c}
+        sel={sel}
+        allIds={(data ?? []).map((r) => r.id)}
+        noun="daily task"
+        onDelete={(ids) => run(() => Promise.all(ids.map((id) => deleteRecurringTask(supabase, id))))}
+      />
       {data?.map((r) => (
-        <DailyRow key={r.id} c={c} r={r} run={run} />
+        <DailyRow key={r.id} c={c} r={r} run={run} sel={sel} />
       ))}
     </View>
   );
 }
 
-function DailyRow({ c, r, run }: { c: Colors; r: RecurringTask; run: (fn: () => Promise<unknown>) => Promise<void> }) {
+function DailyRow({ c, r, run, sel }: { c: Colors; r: RecurringTask; run: (fn: () => Promise<unknown>) => Promise<void>; sel: Selection }) {
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState(r.title);
 
@@ -139,6 +148,7 @@ function DailyRow({ c, r, run }: { c: Colors; r: RecurringTask; run: (fn: () => 
   return (
     <View style={[styles.row, { borderTopColor: c.border, opacity: r.active ? 1 : 0.6 }]}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+        <SelectBox c={c} sel={sel} id={r.id} />
         {editing ? (
           <TextInput
             autoFocus

@@ -1,5 +1,6 @@
 import { Alert, StyleSheet, Text, TextInput, View } from "react-native";
 import { Pressable } from "@/components/ui/pressable";
+import { SelectBar, SelectBox, useSelection } from "@/components/ui/select";
 import { formatTimeVN, type LogEntry } from "@notebook/shared";
 import type { Colors } from "@/lib/theme";
 import { Markdown } from "./markdown";
@@ -31,8 +32,13 @@ export function EntrySection({ entries, editable, api, c }: Props) {
       { text: "Delete", style: "destructive", onPress: () => api.deleteEntry(e.id) },
     ]);
 
+  const sel = useSelection();
+
   return (
     <View style={{ gap: 8 }}>
+      {editable && (
+        <SelectBar c={c} sel={sel} allIds={entries.map((e) => e.id)} noun="log line" onDelete={(ids) => ids.forEach((id) => api.deleteEntry(id))} />
+      )}
       {entries.length === 0 && (
         <Text style={[styles.empty, { color: c.subtle }]}>
           {editable ? "No log lines today yet." : "No log on this day."}
@@ -42,9 +48,11 @@ export function EntrySection({ entries, editable, api, c }: Props) {
       {entries.map((e) => (
         <Pressable
           key={e.id}
-          onLongPress={() => editable && confirmDelete(e)}
+          onLongPress={() => editable && !sel.on && confirmDelete(e)}
+          onPress={sel.on ? () => sel.toggle(e.id) : undefined}
           style={[styles.row, { borderLeftColor: c.primary }]}
         >
+          <SelectBox c={c} sel={sel} id={e.id} />
           <Text style={[styles.time, { color: c.subtle }]}>
             {formatTimeVN(e.logged_at)}
             {e.id.startsWith("local-") ? " ⏳" : ""}

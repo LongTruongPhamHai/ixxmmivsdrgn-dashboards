@@ -16,6 +16,7 @@ import {
 import { Markdown } from "@/components/markdown";
 import { MdToolbar, handleMdKeys } from "@/components/md-toolbar";
 import { supabase } from "@/lib/supabase";
+import { SelectBar, SelectBox, useSelection } from "@/components/select-bar";
 
 const KIND_LABEL = { week: "Week", month: "Month", period: "Period" } as const;
 
@@ -56,6 +57,16 @@ export function PeriodNotes() {
     }
   };
 
+  const sel = useSelection();
+  const removeMany = async (ids: string[]) => {
+    try {
+      await Promise.all(ids.map((id) => deletePeriodNote(supabase, id)));
+    } catch (e) {
+      setError((e as Error).message);
+    }
+    await load();
+  };
+
   return (
     <section className="space-y-3 rounded-2xl border border-border bg-card p-4 sm:p-5">
       <div className="flex flex-wrap items-center gap-2">
@@ -78,6 +89,7 @@ export function PeriodNotes() {
             </button>
           </>
         )}
+        {!editing && <SelectBar sel={sel} allIds={(notes ?? []).map((n) => n.id)} onDelete={removeMany} noun="summary" />}
       </div>
 
       {error && <p className="text-sm text-destructive">{error}</p>}
@@ -97,9 +109,10 @@ export function PeriodNotes() {
           ) : (
             <div key={n.id} className="py-2">
               <div className="flex items-center gap-2">
+                <SelectBox sel={sel} id={n.id} />
                 <button
                   type="button"
-                  onClick={() => setOpen(open === n.id ? null : n.id)}
+                  onClick={() => (sel.on ? sel.toggle(n.id) : setOpen(open === n.id ? null : n.id))}
                   aria-expanded={open === n.id}
                   className="flex min-w-0 flex-1 items-center gap-2 text-left"
                 >

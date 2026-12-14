@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Alert, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Pressable } from "@/components/ui/pressable";
 import { IncomeReminder } from "@/components/income-reminder";
+import { SelectBar, SelectBox, useSelection } from "@/components/ui/select";
 import { syncPayReminders } from "@/lib/reminder";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useQuery } from "@tanstack/react-query";
@@ -69,6 +70,7 @@ export default function ExpensesScreen() {
   const budgetLeft = stats.totalBudget !== null ? stats.totalBudget - stats.expense : null;
   const err = meta.error ?? txq.error;
 
+  const sel = useSelection();
   const remove = (t: Transaction) =>
     Alert.alert("Delete transaction?", `${formatVND(t.amount)}${t.note ? ` · ${t.note}` : ""}`, [
       { text: "Cancel", style: "cancel" },
@@ -160,6 +162,13 @@ export default function ExpensesScreen() {
 
         <View style={[styles.card, { backgroundColor: c.card, borderColor: c.border }]}>
           <Text style={[styles.cardTitle, { color: c.subtle }]}>Transactions</Text>
+          <SelectBar
+            c={c}
+            sel={sel}
+            allIds={txs.map((t) => t.id)}
+            noun="transaction"
+            onDelete={(ids) => Promise.all(ids.map((id) => deleteTransaction(supabase, id))).finally(refreshMoney)}
+          />
           {txq.data?.length === 0 && <Text style={{ color: c.subtle }}>Nothing recorded this month.</Text>}
           {byDay.map(([day, list]) => {
             const net = list.reduce((s, t) => s + (t.kind === "income" ? t.amount : -t.amount), 0);
@@ -175,7 +184,13 @@ export default function ExpensesScreen() {
                 {list.map((t) => {
                   const cat = t.category_id ? catById.get(t.category_id) : undefined;
                   return (
-                    <Pressable key={t.id} onPress={() => setEditing(t)} onLongPress={() => remove(t)} style={[styles.row, { paddingVertical: 6 }]}>
+                    <Pressable
+                      key={t.id}
+                      onPress={() => (sel.on ? sel.toggle(t.id) : setEditing(t))}
+                      onLongPress={() => !sel.on && remove(t)}
+                      style={[styles.row, { paddingVertical: 6 }]}
+                    >
+                      <SelectBox c={c} sel={sel} id={t.id} />
                       <Text>{cat?.icon ?? "•"}</Text>
                       <Text style={{ color: c.text, flex: 1 }} numberOfLines={1}>
                         {t.note || cat?.name || "—"}
@@ -313,6 +328,8 @@ function TxForm({
 
 function Settings({ c, cats, budgets }: { c: Colors; cats: MoneyCategory[]; budgets: { category_id: string | null; amount: number }[] }) {
   const run = (p: Promise<unknown>) => void p.then(refreshMoney, (e: Error) => Alert.alert("Error", e.message));
+  const selE = useSelection();
+  const selI = useSelection();
   const budgetOf = (id: string | null) => budgets.find((b) => b.category_id === id)?.amount;
   const input = [styles.input, { borderColor: c.border, color: c.text }];
 
@@ -325,10 +342,18 @@ function Settings({ c, cats, budgets }: { c: Colors; cats: MoneyCategory[]; budg
           <Text style={[styles.cardTitle, { color: c.subtle, marginTop: 8 }]}>
             {kind === "expense" ? "Expense categories · budget" : "Income categories · payday"}
           </Text>
+          <SelectBar
+            c={c}
+            sel={kind === "expense" ? selE : selI}
+            allIds={cats.filter((x) => x.kind === kind && !x.deleted_at).map((x) => x.id)}
+            noun="category"
+            onDelete={(ids) => run(Promise.all(ids.map((id) => deleteMoneyCategory(supabase, id))))}
+          />
           {cats
             .filter((x) => x.kind === kind && !x.deleted_at)
             .map((x) => (
               <View key={x.id} style={[styles.row, { gap: 6 }]}>
+                <SelectBox c={c} sel={kind === "expense" ? selE : selI} id={x.id} />
                 <TextInput
                   defaultValue={x.icon}
                   onEndEditing={(e) => {

@@ -18,6 +18,7 @@ import { TaskTitleInput } from "./task-title-input";
 import { InlineMarkdown } from "@/components/markdown";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
+import { SelectBar, SelectBox, useSelection } from "@/components/select-bar";
 
 interface Props {
   date: DateString;
@@ -93,6 +94,18 @@ export function TaskList({ date, tasks, editable, onTasksChange, onError }: Prop
     }
   };
 
+  const sel = useSelection();
+  const removeMany = async (ids: string[]) => {
+    const before = tasks;
+    onTasksChange(tasks.filter((t) => !ids.includes(t.id)));
+    try {
+      await Promise.all(ids.map((id) => deleteTask(supabase, id)));
+    } catch (e) {
+      onTasksChange(before);
+      fail(e);
+    }
+  };
+
   const saveTitle = (task: Task) => {
     const title = editTitle.trim();
     setEditingId(null);
@@ -136,6 +149,7 @@ export function TaskList({ date, tasks, editable, onTasksChange, onError }: Prop
       {editable && (
         <TaskTitleInput value={newTitle} onChange={setNewTitle} onSubmit={(t) => void create(t)} />
       )}
+      {editable && <SelectBar sel={sel} allIds={tasks.map((t) => t.id)} onDelete={removeMany} noun="task" className="justify-end" />}
 
       {tasks.length === 0 && (
         <p className="py-6 text-center text-sm text-muted-foreground">
@@ -163,7 +177,8 @@ export function TaskList({ date, tasks, editable, onTasksChange, onError }: Prop
                 dragId === task.id && "opacity-40",
               )}
             >
-              {editable && (
+              <SelectBox sel={sel} id={task.id} />
+              {editable && !sel.on && (
                 <GripVertical className="h-4 w-4 shrink-0 cursor-grab text-muted-foreground/40 opacity-0 group-hover:opacity-100" />
               )}
 

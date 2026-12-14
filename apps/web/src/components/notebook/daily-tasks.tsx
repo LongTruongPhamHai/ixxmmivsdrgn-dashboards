@@ -12,6 +12,7 @@ import {
 } from "@notebook/shared";
 import { InlineMarkdown } from "@/components/markdown";
 import { supabase } from "@/lib/supabase";
+import { SelectBar, SelectBox, useSelection, type Selection } from "@/components/select-bar";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const ALL = [1, 2, 3, 4, 5, 6, 7];
@@ -83,6 +84,8 @@ export function DailyTasks({ onChanged }: { onChanged?: () => void }) {
     });
   };
 
+  const sel = useSelection();
+
   return (
     <div className="space-y-4">
       <form onSubmit={add} className="space-y-2">
@@ -111,6 +114,13 @@ export function DailyTasks({ onChanged }: { onChanged?: () => void }) {
         </div>
       </form>
       {error && <p className="text-sm text-destructive">{error}</p>}
+      <SelectBar
+        sel={sel}
+        allIds={(items ?? []).map((r) => r.id)}
+        onDelete={(ids) => run(() => Promise.all(ids.map((id) => deleteRecurringTask(supabase, id))))}
+        noun="daily task"
+        className="justify-end"
+      />
 
       {items === null ? (
         <p className="text-sm text-muted-foreground">Loading…</p>
@@ -119,7 +129,7 @@ export function DailyTasks({ onChanged }: { onChanged?: () => void }) {
       ) : (
         <ul className="divide-y divide-border">
           {items.map((r) => (
-            <DailyRow key={r.id} r={r} run={run} />
+            <DailyRow key={r.id} r={r} run={run} sel={sel} />
           ))}
         </ul>
       )}
@@ -127,7 +137,7 @@ export function DailyTasks({ onChanged }: { onChanged?: () => void }) {
   );
 }
 
-function DailyRow({ r, run }: { r: RecurringTask; run: (fn: () => Promise<unknown>) => Promise<void> }) {
+function DailyRow({ r, run, sel }: { r: RecurringTask; run: (fn: () => Promise<unknown>) => Promise<void>; sel: Selection }) {
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState(r.title);
 
@@ -141,6 +151,7 @@ function DailyRow({ r, run }: { r: RecurringTask; run: (fn: () => Promise<unknow
   return (
     <li className={`space-y-2 py-3 ${r.active ? "" : "opacity-60"}`}>
       <div className="flex items-center gap-2">
+        <SelectBox sel={sel} id={r.id} />
         {editing ? (
           <input
             autoFocus

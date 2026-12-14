@@ -14,6 +14,7 @@ import {
   type GoalInput,
 } from "@notebook/shared";
 import { AppShell } from "@/components/app-shell";
+import { SelectBar, SelectBox, useSelection, type Selection } from "@/components/select-bar";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 
@@ -53,6 +54,12 @@ function GoalsView() {
     load();
   };
 
+  const sel = useSelection();
+  const removeMany = async (ids: string[]) => {
+    await Promise.all(ids.map((id) => deleteGoal(supabase, id))).catch(fail);
+    load();
+  };
+
   const all = goals ?? [];
   const active = all.filter((g) => g.status === "active");
   const groups = groupGoals(filter === "all" ? all : all.filter((g) => g.category === filter));
@@ -72,7 +79,7 @@ function GoalsView() {
         <GoalForm key={editing?.id ?? "new"} goal={editing} onSave={save} onCancel={() => setEditing(null)} />
       </section>
 
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {[{ id: "all", label: "All", icon: "" }, ...GOAL_CATEGORIES].map((c) => (
           <button
             key={c.id}
@@ -86,6 +93,7 @@ function GoalsView() {
             {c.icon} {c.label}
           </button>
         ))}
+        <SelectBar sel={sel} allIds={groups.flatMap((g) => g.goals.map((x) => x.id))} onDelete={removeMany} noun="goal" className="ml-auto" />
       </div>
 
       {goals === null ? (
@@ -101,7 +109,7 @@ function GoalsView() {
               </h2>
               <ul className="space-y-3">
                 {grp.goals.map((g) => (
-                  <GoalItem key={g.id} goal={g} onPatch={(p) => save(p, g.id)} onEdit={() => setEditing(g)} onDelete={() => remove(g)} />
+                  <GoalItem key={g.id} sel={sel} goal={g} onPatch={(p) => save(p, g.id)} onEdit={() => setEditing(g)} onDelete={() => remove(g)} />
                 ))}
               </ul>
             </section>
@@ -161,7 +169,7 @@ function GoalForm({ goal, onSave, onCancel }: { goal: Goal | null; onSave: (d: G
   );
 }
 
-function GoalItem({ goal: g, onPatch, onEdit, onDelete }: { goal: Goal; onPatch: (p: GoalInput) => void; onEdit: () => void; onDelete: () => void }) {
+function GoalItem({ goal: g, sel, onPatch, onEdit, onDelete }: { goal: Goal; sel: Selection; onPatch: (p: GoalInput) => void; onEdit: () => void; onDelete: () => void }) {
   const [progress, setProgress] = useState(g.progress);
   useEffect(() => setProgress(g.progress), [g.progress]);
   const done = g.status === "done";
@@ -171,6 +179,7 @@ function GoalItem({ goal: g, onPatch, onEdit, onDelete }: { goal: Goal; onPatch:
   return (
     <li className={cn("group space-y-1.5 rounded-xl border border-border/60 p-3", (done || dropped) && "opacity-60")}>
       <div className="flex items-start gap-2">
+        <SelectBox sel={sel} id={g.id} />
         <p className={cn("min-w-0 flex-1 text-sm font-semibold", dropped && "line-through")}>
           {done && "🏆 "}
           {g.title}

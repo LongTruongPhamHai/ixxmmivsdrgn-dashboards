@@ -15,6 +15,7 @@ import {
 } from "@notebook/shared";
 import { Pressable } from "@/components/ui/pressable";
 import { FadeIn } from "@/components/ui/fade-in";
+import { SelectBar, SelectBox, useSelection } from "@/components/ui/select";
 import { queryClient } from "@/lib/query";
 import { supabase } from "@/lib/supabase";
 import { useColors, type Colors } from "@/lib/theme";
@@ -39,6 +40,7 @@ export default function GoalsScreen() {
   const goals = q.data ?? [];
   const groups = groupGoals(filter === "all" ? goals : goals.filter((g) => g.category === filter));
 
+  const sel = useSelection();
   const patch = (g: Goal, p: GoalInput) =>
     saveGoal(supabase, p, g.id).then(refresh, (e) => Alert.alert("Error", String(e?.message ?? e)));
 
@@ -84,6 +86,13 @@ export default function GoalsScreen() {
           ))}
         </ScrollView>
 
+        <SelectBar
+          c={c}
+          sel={sel}
+          allIds={groups.flatMap((g) => g.goals.map((x) => x.id))}
+          noun="goal"
+          onDelete={(ids) => Promise.all(ids.map((id) => deleteGoal(supabase, id))).finally(refresh)}
+        />
         {q.isLoading ? (
           <Text style={{ color: c.subtle }}>Loading…</Text>
         ) : groups.length === 0 ? (
@@ -99,7 +108,13 @@ export default function GoalsScreen() {
                 const dropped = g.status === "dropped";
                 const left = g.target_date ? daysBetween(todayVN(), g.target_date) : null;
                 return (
-                  <Pressable key={g.id} onLongPress={() => menu(g)} onPress={() => menu(g)} style={[styles.goal, { borderColor: c.border, opacity: done || dropped ? 0.6 : 1 }]}>
+                  <Pressable
+                    key={g.id}
+                    onLongPress={() => !sel.on && menu(g)}
+                    onPress={() => (sel.on ? sel.toggle(g.id) : menu(g))}
+                    style={[styles.goal, { borderColor: c.border, opacity: done || dropped ? 0.6 : 1 }]}
+                  >
+                    <SelectBox c={c} sel={sel} id={g.id} />
                     <Text style={{ color: c.text, fontWeight: "700", textDecorationLine: dropped ? "line-through" : "none" }}>
                       {done ? "🏆 " : ""}
                       {g.title}

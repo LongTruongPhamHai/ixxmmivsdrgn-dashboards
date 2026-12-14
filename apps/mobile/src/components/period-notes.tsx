@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Alert, StyleSheet, Text, TextInput, View } from "react-native";
 import { Pressable } from "@/components/ui/pressable";
+import { SelectBar, SelectBox, useSelection } from "@/components/ui/select";
 import { useQuery } from "@tanstack/react-query";
 import {
   deletePeriodNote,
@@ -38,6 +39,7 @@ export function PeriodNotes({ c }: { c: Colors }) {
     await refresh();
   };
 
+  const sel = useSelection();
   const remove = (n: PeriodNote) =>
     Alert.alert("Delete summary?", `“${n.title}” cannot be recovered.`, [
       { text: "Cancel", style: "cancel" },
@@ -58,6 +60,15 @@ export function PeriodNotes({ c }: { c: Colors }) {
         </View>
       )}
 
+      {!editing && (
+        <SelectBar
+          c={c}
+          sel={sel}
+          allIds={(data ?? []).map((n) => n.id)}
+          noun="summary"
+          onDelete={(ids) => Promise.all(ids.map((id) => deletePeriodNote(supabase, id))).finally(refresh)}
+        />
+      )}
       {editing?.id === null && <NoteEditor c={c} initial={editing.draft} onSave={save} onCancel={() => setEditing(null)} />}
 
       {data?.length === 0 && !editing && <Text style={{ color: c.subtle }}>No summaries yet.</Text>}
@@ -67,7 +78,8 @@ export function PeriodNotes({ c }: { c: Colors }) {
           <NoteEditor key={n.id} c={c} initial={editing.draft} onSave={save} onCancel={() => setEditing(null)} />
         ) : (
           <View key={n.id} style={[styles.item, { borderTopColor: c.border }]}>
-            <Pressable onPress={() => setOpen(open === n.id ? null : n.id)} style={styles.row}>
+            <Pressable onPress={() => (sel.on ? sel.toggle(n.id) : setOpen(open === n.id ? null : n.id))} style={styles.row}>
+              <SelectBox c={c} sel={sel} id={n.id} />
               <Text style={[styles.kind, { color: c.subtle, backgroundColor: c.muted }]}>{KIND_LABEL[periodKind(n)]}</Text>
               <Text style={{ flex: 1, color: c.text, fontWeight: "700" }}>{n.title}</Text>
               <Text style={{ color: c.subtle }}>{open === n.id ? "−" : "+"}</Text>
