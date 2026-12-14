@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { chartBars, formatDayVN, getSummary, type Summary } from "@notebook/shared";
+import { chartBars, formatDayVN, getSummary, type Summary, formatShortDate } from "@notebook/shared";
 import { Markdown } from "@/components/markdown";
 import { PeriodNotes } from "@/components/period-notes";
 import { MoneySummary } from "@/components/money-summary";
@@ -212,6 +212,6 @@ function DoneChart({ data }: { data: Summary }) {
 }
 
 /** "01/12" từ "2026-12-01". */
-const shortDay = (d: string) => `${d.slice(8)}/${d.slice(5, 7)}`;
+const shortDay = (d: string) => formatShortDate(d);
 
 /** Tổng kết theo tháng / giai đoạn (nhập từ sổ cũ or viết sau). */

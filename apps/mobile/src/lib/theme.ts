@@ -1,6 +1,7 @@
 import "expo-sqlite/localStorage/install";
 import { useSyncExternalStore } from "react";
 import { useColorScheme } from "react-native";
+import { setDateFormat, type DateFormat } from "@notebook/shared";
 
 // Màu gần với bảng màu web (globals.css), dạng hex cho React Native.
 const light = {
@@ -60,7 +61,29 @@ export function useThemePref(): ThemePref {
   );
 }
 
+// Định dạng ngày (DD/MM/YYYY hoặc YYYY/MM/DD), lưu trên máy.
+const DATE_KEY = "date-format";
+const readDate = (): DateFormat => (localStorage.getItem(DATE_KEY) === "ymd" ? "ymd" : "dmy");
+setDateFormat(readDate());
+
+export function setDateFormatPref(f: DateFormat) {
+  localStorage.setItem(DATE_KEY, f);
+  setDateFormat(f);
+  listeners.forEach((l) => l());
+}
+
+export function useDateFormatPref(): DateFormat {
+  return useSyncExternalStore(
+    (cb) => {
+      listeners.add(cb);
+      return () => listeners.delete(cb);
+    },
+    readDate,
+  );
+}
+
 export function useColors(): Colors {
+  useDateFormatPref(); // màn nào dùng màu cũng vẽ lại khi đổi định dạng ngày
   const system = useColorScheme();
   const pref = useThemePref();
   const resolved = pref === "system" ? system : pref;

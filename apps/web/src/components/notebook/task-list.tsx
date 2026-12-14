@@ -13,6 +13,7 @@ import {
   type TaskPatch,
   type TaskPriority,
   orderTasks,
+  formatShortDate,
 } from "@notebook/shared";
 import { TaskTitleInput } from "./task-title-input";
 import { InlineMarkdown } from "@/components/markdown";
@@ -31,7 +32,7 @@ interface Props {
 
 const nextPriority: Record<TaskPriority, TaskPriority> = { low: "normal", normal: "high", high: "low" };
 /** "01/12" từ "2026-12-01". */
-const shortDay = (d: string) => `${d.slice(8)}/${d.slice(5, 7)}`;
+const shortDay = (d: string) => formatShortDate(d);
 
 const priorityLabel: Record<TaskPriority, string> = { low: "Low", normal: "Normal", high: "High" };
 

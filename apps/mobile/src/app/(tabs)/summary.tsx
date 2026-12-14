@@ -5,7 +5,7 @@ import { FadeIn } from "@/components/ui/fade-in";
 import { router } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useQuery } from "@tanstack/react-query";
-import { chartBars, formatDayVN, getSummary, type Summary } from "@notebook/shared";
+import { chartBars, formatDayVN, getSummary, type Summary, formatShortDate } from "@notebook/shared";
 import { supabase } from "@/lib/supabase";
 import { useColors, type Colors } from "@/lib/theme";
 import { Markdown } from "@/components/markdown";
@@ -180,7 +180,7 @@ function Body({ data, range, c }: { data: Summary; range: number; c: Colors }) {
 }
 
 /** "01/12" từ "2026-12-01". */
-const shortDay = (d: string) => `${d.slice(8)}/${d.slice(5, 7)}`;
+const shortDay = (d: string) => formatShortDate(d);
 
 function Stat({ c, label, value }: { c: Colors; label: string; value: ReactNode }) {
   return (

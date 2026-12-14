@@ -48,11 +48,11 @@ export async function syncPayReminders() {
   if (Platform.OS === "web") return;
   const { data } = await supabase
     .from("money_categories")
-    .select("id, name, icon, pay_day")
+    .select("id, name, icon, pay_day, pay_day_to")
     .eq("kind", "income")
     .is("deleted_at", null)
     .not("pay_day", "is", null);
-  const cats = (data ?? []) as { id: string; name: string; icon: string; pay_day: number }[];
+  const cats = (data ?? []) as { id: string; name: string; icon: string; pay_day: number; pay_day_to: number | null }[];
 
   const scheduled = await Notifications.getAllScheduledNotificationsAsync();
   await Promise.all(
@@ -70,7 +70,7 @@ export async function syncPayReminders() {
   for (const c of cats) {
     await Notifications.scheduleNotificationAsync({
       identifier: `pay-${c.id}`,
-      content: { title: `Payday: ${c.icon} ${c.name}`, body: "Log this month's income in Expenses." },
+      content: { title: `Payday: ${c.icon} ${c.name}`, body: c.pay_day_to ? `Usually arrives day ${c.pay_day}–${c.pay_day_to}. Log it in Expenses once it is in.` : "Log this month's income in Expenses." },
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.MONTHLY,
         day: Math.min(c.pay_day, 28),

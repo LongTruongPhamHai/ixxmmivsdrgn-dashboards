@@ -1,5 +1,9 @@
 "use client";
 
+import { setDateFormat } from "@notebook/shared";
+// Định dạng ngày đã chọn trên máy này (Profile → Appearance).
+if (typeof window !== "undefined" && localStorage.getItem("date-format") === "ymd") setDateFormat("ymd");
+
 import { useEffect, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";

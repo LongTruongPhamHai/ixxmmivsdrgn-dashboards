@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { Linking, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Pressable } from "@/components/ui/pressable";
 import { FadeIn } from "@/components/ui/fade-in";
+import { SecuritySessions } from "@/components/security-sessions";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -12,7 +13,7 @@ import {
 import { useAuth } from "@/lib/auth";
 import { queryClient } from "@/lib/query";
 import { supabase } from "@/lib/supabase";
-import { setThemePref, useColors, useThemePref, type Colors, type ThemePref } from "@/lib/theme";
+import { setDateFormatPref, setThemePref, useColors, useDateFormatPref, useThemePref, type Colors, type ThemePref } from "@/lib/theme";
 
 export default function ProfileScreen() {
   const c = useColors();
@@ -38,8 +39,12 @@ export default function ProfileScreen() {
         <Card c={c} title="Sign-in & devices">
           <Devices c={c} />
         </Card>
+        <Card c={c} title="Security · signed-in devices">
+          <SecuritySessions c={c} />
+        </Card>
         <Card c={c} title="Appearance">
           <ThemePicker c={c} />
+          <DateFormatPicker c={c} />
         </Card>
 
         <Pressable
@@ -167,6 +172,26 @@ const THEMES: { value: ThemePref; label: string }[] = [
   { value: "light", label: "Light" },
   { value: "dark", label: "Dark" },
 ];
+
+function DateFormatPicker({ c }: { c: Colors }) {
+  const f = useDateFormatPref();
+  return (
+    <View style={{ gap: 6, marginTop: 8 }}>
+      <Text style={{ color: c.subtle, fontSize: 12, fontWeight: "700" }}>DATE FORMAT</Text>
+      <View style={{ flexDirection: "row", gap: 8 }}>
+        {(["dmy", "ymd"] as const).map((v) => (
+          <Pressable
+            key={v}
+            onPress={() => setDateFormatPref(v)}
+            style={{ flex: 1, alignItems: "center", borderWidth: 1, borderRadius: 10, paddingVertical: 10, borderColor: f === v ? c.primary : c.border, backgroundColor: f === v ? c.muted : "transparent" }}
+          >
+            <Text style={{ color: f === v ? c.primary : c.text, fontWeight: "700" }}>{v === "dmy" ? "DD/MM/YYYY" : "YYYY/MM/DD"}</Text>
+          </Pressable>
+        ))}
+      </View>
+    </View>
+  );
+}
 
 function ThemePicker({ c }: { c: Colors }) {
   const pref = useThemePref();

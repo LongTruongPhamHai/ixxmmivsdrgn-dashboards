@@ -3,7 +3,7 @@ import { Modal, StyleSheet, Text, TextInput, View } from "react-native";
 import { Pressable } from "@/components/ui/pressable";
 import { PopIn } from "@/components/ui/fade-in";
 import { SelectBar, SelectBox, useSelection } from "@/components/ui/select";
-import { addDays, daysBetween, orderTasks, suggestTaskTitles, todayVN, type Task, type TaskPriority } from "@notebook/shared";
+import { addDays, daysBetween, orderTasks, suggestTaskTitles, todayVN, type Task, type TaskPriority, formatShortDate } from "@notebook/shared";
 import type { Colors } from "@/lib/theme";
 import { inlineMarkdown } from "./markdown";
 import type { useNotebook } from "@/lib/use-notebook";
@@ -18,7 +18,7 @@ interface Props {
 
 const nextPriority: Record<TaskPriority, TaskPriority> = { low: "normal", normal: "high", high: "low" };
 /** "01/12" từ "2026-12-01". */
-const shortDay = (d: string) => `${d.slice(8)}/${d.slice(5, 7)}`;
+const shortDay = (d: string) => formatShortDate(d);
 
 /** "05/12" hoặc "05/12/2027" → "2026-12-05" (năm mặc định: năm nay, hoặc năm sau nếu ngày đã qua). */
 function parseDay(text: string): string | null {

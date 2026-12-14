@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { Alert, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Alert, RefreshControl, ScrollView, type ScrollViewInstance, StyleSheet, Text, TextInput, View } from "react-native";
 import { Pressable } from "@/components/ui/pressable";
 import { IncomeReminder } from "@/components/income-reminder";
 import { SelectBar, SelectBox, useSelection } from "@/components/ui/select";
@@ -18,6 +18,11 @@ import {
   monthRange,
   moneyStats,
   typeStats,
+  getFixedSuggestions,
+  parsePayday,
+  groupDigits,
+  paydayLabel,
+  addTxToLog,
   TX_TYPES,
   type TxType,
   parseVND,
@@ -30,6 +35,11 @@ import {
   setBudget,
   shiftMonth,
   todayVN,
+  daysBetween,
+  formatShortDate,
+  formatDate,
+  parseDateInput,
+  datePlaceholder,
   type MoneyCategory,
   type MoneyKind,
   type Transaction,
@@ -79,6 +89,12 @@ export default function ExpensesScreen() {
   const err = meta.error ?? txq.error;
 
   const sel = useSelection();
+  // Bấm sửa một khoản: cuộn lên form sửa
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const formY = useRef(0);
+  useEffect(() => {
+    if (editing) scrollRef.current?.scrollTo({ y: Math.max(0, formY.current - 12), animated: true });
+  }, [editing]);
   const remove = (t: Transaction) =>
     Alert.alert("Delete transaction?", `${formatVND(t.amount)}${t.note ? ` · ${t.note}` : ""}`, [
       { text: "Cancel", style: "cancel" },
@@ -103,6 +119,7 @@ export default function ExpensesScreen() {
       </View>
 
       <ScrollView
+        ref={scrollRef}
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={txq.isRefetching} onRefresh={() => void refreshMoney()} />}
@@ -116,6 +133,14 @@ export default function ExpensesScreen() {
           <Stat c={c} label="Left" value={formatVND(ts.balance)} color={ts.balance < 0 ? RED : c.text} />
         </View>
 
+        <FixedSuggestions
+          c={c}
+          month={month}
+          catById={catById}
+          day={month === todayVN().slice(0, 7) ? todayVN() : monthRange(month).from}
+        />
+
+        <View onLayout={(e) => (formY.current = e.nativeEvent.layout.y)}>
         <TxForm
           key={editing?.id ?? "new"}
           c={c}
@@ -128,6 +153,7 @@ export default function ExpensesScreen() {
           }}
           onCancel={() => setEditing(null)}
         />
+        </View>
 
         <View style={[styles.card, { backgroundColor: c.card, borderColor: c.border }]}>
           <View style={styles.row}>
@@ -186,6 +212,9 @@ export default function ExpensesScreen() {
                         {t.type === "unexpected" ? <Text style={{ color: c.warn, fontSize: 11, fontWeight: "800" }}>UNEXPECTED  </Text> : null}
                         {t.note || cat?.name || "—"}
                         {!!t.note && !!cat && <Text style={{ color: c.subtle, fontSize: 11 }}>  {cat.name}</Text>}
+                        {!!t.spent_to && t.spent_to !== t.spent_on && (
+                          <Text style={{ color: c.subtle, fontSize: 11 }}>  {formatShortDate(t.spent_on)} → {formatShortDate(t.spent_to)}</Text>
+                        )}
                         {!!t.currency && t.currency !== "VND" && t.foreign_amount != null && (
                           <Text style={{ color: c.subtle, fontSize: 11 }}>  {formatMoney(Number(t.foreign_amount), t.currency)}</Text>
                         )}
@@ -240,7 +269,7 @@ function TxForm({
   const [kind, setKind] = useState<MoneyKind>(editing?.kind ?? "expense");
   const [type, setType] = useState<TxType>(editing?.type ?? "daily");
   const [currency, setCurrency] = useState<string>(() => editing?.currency ?? globalThis.localStorage?.getItem("tx-currency") ?? "VND");
-  const [amount, setAmount] = useState(editing ? String(editing.currency && editing.currency !== "VND" ? editing.foreign_amount : editing.amount) : "");
+  const [amount, setAmount] = useState(editing ? (editing.currency && editing.currency !== "VND" ? String(editing.foreign_amount) : groupDigits(String(editing.amount))) : "");
   const [rate, setRate] = useState<number | null>(1);
   const [rateErr, setRateErr] = useState("");
   useEffect(() => {
@@ -251,35 +280,42 @@ function TxForm({
     rateToVND(currency).then(setRate, (e: Error) => setRateErr(e.message));
   }, [currency]);
   const [categoryId, setCategoryId] = useState(editing?.category_id ?? "");
-  const [day, setDay] = useState(editing?.spent_on ?? defaultDay);
+  const [dayText, setDayText] = useState(() => formatDate(editing?.spent_on ?? defaultDay));
+  const day = parseDateInput(dayText) ?? "";
+  const [toText, setToText] = useState(() => (editing?.spent_to ? formatDate(editing.spent_to) : ""));
+  const [perDay, setPerDay] = useState(false);
+  const toDay = toText.trim() ? parseDateInput(toText) : null;
   const [note, setNote] = useState(editing?.note ?? "");
   const [busy, setBusy] = useState(false);
+  const [toLog, setToLog] = useState(toLogPref);
 
   const options = cats.filter((x) => x.kind === kind && (!x.deleted_at || x.id === categoryId));
   const cat = options.find((x) => x.id === categoryId) ? categoryId : (options[0]?.id ?? "");
   const foreign = currency === "VND" ? null : parseForeign(amount);
   const parsed = currency === "VND" ? parseVND(amount) : foreign && rate ? Math.round(foreign * rate) : null;
-  const dayOk = /^\d{4}-\d{2}-\d{2}$/.test(day);
+  const ranged = type === "daily" && !!toDay && !!day && toDay > day;
+  const days = ranged ? daysBetween(day, toDay!) + 1 : 1;
+  const total = parsed ? (ranged && perDay ? parsed * days : parsed) : null;
+  const dayOk = !!day && (!toText.trim() || type !== "daily" || (!!toDay && toDay >= day));
 
   const submit = async () => {
-    if (!parsed || !dayOk || busy) return;
+    if (!total || !dayOk || busy) return;
     setBusy(true);
     try {
-      await saveTransaction(
-        supabase,
-        {
-          kind,
-          amount: parsed,
-          category_id: cat || null,
-          spent_on: day,
-          note: note.trim(),
-          type,
-          currency,
-          foreign_amount: currency === "VND" ? null : foreign,
-          rate: currency === "VND" ? null : rate,
-        },
-        editing?.id,
-      );
+      const input = {
+        kind,
+        amount: total!,
+        category_id: cat || null,
+        spent_on: day,
+        spent_to: ranged ? toDay : null,
+        note: note.trim(),
+        type,
+        currency,
+        foreign_amount: currency === "VND" ? null : foreign,
+        rate: currency === "VND" ? null : rate,
+      };
+      await saveTransaction(supabase, input, editing?.id);
+      if (!editing && toLog) await addTxToLog(supabase, input, options.find((x) => x.id === cat));
       setAmount("");
       setNote("");
       onDone();
@@ -333,7 +369,7 @@ function TxForm({
       </ScrollView>
       <TextInput
         value={amount}
-        onChangeText={setAmount}
+        onChangeText={(v) => setAmount(currency === "VND" ? groupDigits(v) : v)}
         placeholder={currency === "VND" ? "Amount (e.g. 45k, 1.2tr)" : `Amount in ${currency}`}
         placeholderTextColor={c.subtle}
         keyboardType="decimal-pad"
@@ -344,7 +380,7 @@ function TxForm({
           {rateErr || (rate ? `${parsed ? `≈ ${formatVND(parsed)} · ` : ""}1 ${currency} = ${formatVND(rate)}` : "Getting rate…")}
         </Text>
       ) : (
-        !!parsed && amount.trim() !== String(parsed) && <Text style={{ color: c.subtle, fontSize: 12 }}>{formatVND(parsed)}</Text>
+        !!parsed && amount.trim() !== groupDigits(String(parsed)) && <Text style={{ color: c.subtle, fontSize: 12 }}>{formatVND(parsed)}</Text>
       )}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }} keyboardShouldPersistTaps="handled">
         {options.map((x) => (
@@ -360,16 +396,108 @@ function TxForm({
         ))}
       </ScrollView>
       <View style={[styles.row, { gap: 6 }]}>
-        <TextInput value={day} onChangeText={setDay} placeholder="YYYY-MM-DD" placeholderTextColor={c.subtle} style={[input, { width: 120 }]} />
+        <TextInput value={dayText} onChangeText={setDayText} placeholder={datePlaceholder()} placeholderTextColor={c.subtle} style={[input, { width: 112 }]} />
+        {type === "daily" && (
+          <TextInput value={toText} onChangeText={setToText} placeholder="to (optional)" placeholderTextColor={c.subtle} style={[input, { width: 112 }]} />
+        )}
         <TextInput value={note} onChangeText={setNote} placeholder="Note" placeholderTextColor={c.subtle} style={[input, { flex: 1 }]} onSubmitEditing={() => void submit()} />
       </View>
+      {ranged && (
+        <View style={[styles.row, { gap: 6, flexWrap: "wrap" }]}>
+          <Text style={{ color: c.subtle, fontSize: 12 }}>{days} days ·</Text>
+          {[false, true].map((v) => (
+            <Pressable
+              key={String(v)}
+              onPress={() => setPerDay(v)}
+              style={[styles.chip, { borderColor: perDay === v ? c.primary : c.border, backgroundColor: perDay === v ? c.muted : "transparent", paddingVertical: 4 }]}
+            >
+              <Text style={{ color: perDay === v ? c.primary : c.subtle, fontSize: 12, fontWeight: "700" }}>{v ? "Per day" : "Total"}</Text>
+            </Pressable>
+          ))}
+          {!!total && <Text style={{ color: c.text, fontSize: 12, fontWeight: "700" }}>= {formatVND(total)}</Text>}
+        </View>
+      )}
+      {!editing && (
+        <Pressable
+          onPress={() => {
+            globalThis.localStorage?.setItem("tx-to-log", toLog ? "0" : "1");
+            setToLog(!toLog);
+          }}
+          style={[styles.row, { gap: 8 }]}
+        >
+          <Text style={{ color: toLog ? c.primary : c.subtle, fontSize: 18 }}>{toLog ? "☑" : "☐"}</Text>
+          <Text style={{ color: c.subtle }}>Also add to that day's log</Text>
+        </Pressable>
+      )}
       <Pressable
         onPress={() => void submit()}
-        disabled={!parsed || !dayOk || busy}
-        style={[styles.primary, { backgroundColor: c.primary, opacity: !parsed || !dayOk || busy ? 0.5 : 1 }]}
+        disabled={!total || !dayOk || busy}
+        style={[styles.primary, { backgroundColor: c.primary, opacity: !total || !dayOk || busy ? 0.5 : 1 }]}
       >
         <Text style={{ color: c.onPrimary, fontWeight: "700" }}>{busy ? "Saving…" : editing ? "Save" : "Add"}</Text>
       </Pressable>
+    </View>
+  );
+}
+
+/** Ghi kèm vào log ngày đó (nhớ lựa chọn trên máy này). */
+const toLogPref = () => globalThis.localStorage?.getItem("tx-to-log") !== "0";
+
+/** Gợi ý các khoản cố định của tháng trước chưa ghi tháng này. Chỉ ghi khi bấm. */
+function FixedSuggestions({ c, month, catById, day }: { c: Colors; month: string; catById: Map<string, MoneyCategory>; day: string }) {
+  const q = useQuery({ queryKey: ["money", "fixed-suggest", month], queryFn: () => getFixedSuggestions(supabase, month) });
+  const [amounts, setAmounts] = useState<Record<string, string>>({});
+  const items = q.data ?? [];
+  if (!items.length) return null;
+
+  const log = async (t: Transaction) => {
+    const typed = amounts[t.id];
+    const amount = typed === undefined ? t.amount : parseVND(typed);
+    if (!amount) return Alert.alert("Enter a valid amount, e.g. 20tr");
+    const changed = amount !== t.amount;
+    try {
+      const input = {
+        kind: t.kind,
+        type: "fixed" as const,
+        amount,
+        category_id: t.category_id,
+        spent_on: day,
+        note: t.note,
+        currency: changed ? "VND" : t.currency,
+        foreign_amount: changed ? null : t.foreign_amount,
+        rate: changed ? null : t.rate,
+      };
+      await saveTransaction(supabase, input);
+      if (toLogPref()) await addTxToLog(supabase, input, t.category_id ? catById.get(t.category_id) : null);
+      void refreshMoney();
+    } catch (e) {
+      Alert.alert("Error", (e as Error).message);
+    }
+  };
+
+  return (
+    <View style={[styles.card, { backgroundColor: c.card, borderColor: "#0ea5e955" }]}>
+      <Text style={[styles.cardTitle, { color: "#0284c7" }]}>Fixed from last month · not logged yet</Text>
+      {items.map((t) => {
+        const cat = t.category_id ? catById.get(t.category_id) : undefined;
+        return (
+          <View key={t.id} style={[styles.row, { gap: 6 }]}>
+            <Text style={{ color: c.text, flex: 1 }} numberOfLines={1}>
+              {cat?.icon ?? "•"} {t.note || cat?.name || "—"}
+            </Text>
+            <Text style={{ color: t.kind === "income" ? GREEN : RED, fontSize: 11, fontWeight: "700" }}>{t.kind === "income" ? "IN" : "OUT"}</Text>
+            <TextInput
+              value={amounts[t.id] ?? groupDigits(String(t.amount))}
+              onChangeText={(v) => setAmounts({ ...amounts, [t.id]: groupDigits(v) })}
+              keyboardType="decimal-pad"
+              style={[styles.input, { width: 110, textAlign: "right", borderColor: c.border, color: c.text, paddingVertical: 5 }]}
+            />
+            <Pressable onPress={() => void log(t)} style={[styles.small, { backgroundColor: c.primary, borderColor: c.primary }]}>
+              <Text style={{ color: c.onPrimary, fontWeight: "700" }}>Log</Text>
+            </Pressable>
+          </View>
+        );
+      })}
     </View>
   );
 }
@@ -421,18 +549,18 @@ function Settings({ c, cats, budgets }: { c: Colors; cats: MoneyCategory[]; budg
                 {kind === "expense" && <BudgetInput c={c} small value={budgetOf(x.id)} onSave={(v) => run(setBudget(supabase, x.id, v))} />}
                 {kind === "income" && (
                   <TextInput
-                    defaultValue={x.pay_day ? String(x.pay_day) : ""}
-                    placeholder="Day"
+                    defaultValue={paydayLabel(x)}
+                    placeholder="10-15"
                     placeholderTextColor={c.subtle}
-                    keyboardType="number-pad"
-                    maxLength={2}
+                    keyboardType="numbers-and-punctuation"
+                    maxLength={7}
                     onEndEditing={(e) => {
-                      const t = e.nativeEvent.text.trim();
-                      const v = t ? Math.min(31, Math.max(1, Number(t) || 1)) : null;
-                      if (v !== (x.pay_day ?? null))
-                        run(saveMoneyCategory(supabase, { pay_day: v }, x.id).then(() => syncPayReminders().catch(() => {})));
+                      const v = parsePayday(e.nativeEvent.text);
+                      if (!v) return Alert.alert("Payday", "A day (15) or a range (10-15), 1–31");
+                      if (v.pay_day !== (x.pay_day ?? null) || v.pay_day_to !== (x.pay_day_to ?? null))
+                        run(saveMoneyCategory(supabase, v, x.id).then(() => syncPayReminders().catch(() => {})));
                     }}
-                    style={[input, { width: 56, textAlign: "center" }]}
+                    style={[input, { width: 80, textAlign: "center" }]}
                   />
                 )}
                 <Pressable
@@ -459,7 +587,7 @@ function BudgetInput({ c, value, onSave, small }: { c: Colors; value?: number; o
   return (
     <TextInput
       key={value ?? "none"}
-      defaultValue={value ? String(value) : ""}
+      defaultValue={value ? groupDigits(String(value)) : ""}
       placeholder={small ? "Budget" : "e.g. 10tr — empty = none"}
       placeholderTextColor={c.subtle}
       keyboardType="decimal-pad"

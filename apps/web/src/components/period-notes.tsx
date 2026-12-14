@@ -16,6 +16,7 @@ import {
 import { Markdown } from "@/components/markdown";
 import { MdToolbar, handleMdKeys } from "@/components/md-toolbar";
 import { supabase } from "@/lib/supabase";
+import { useScrollIntoView } from "@/lib/use-scroll-into-view";
 import { SelectBar, SelectBox, useSelection } from "@/components/select-bar";
 
 const KIND_LABEL = { week: "Week", month: "Month", period: "Period" } as const;
@@ -175,8 +176,9 @@ function NoteEditor({
   const setBody = (body: string) => setD((x) => ({ ...x, body }));
   const valid = d.title.trim() && d.period_start && d.period_end && d.period_end >= d.period_start;
 
+  const boxRef = useScrollIntoView<HTMLDivElement>(true);
   return (
-    <div className="space-y-2 rounded-xl border border-primary/30 p-3">
+    <div ref={boxRef} className="space-y-2 rounded-xl border border-primary/30 p-3">
       <input
         value={d.title}
         onChange={(e) => setD({ ...d, title: e.target.value })}

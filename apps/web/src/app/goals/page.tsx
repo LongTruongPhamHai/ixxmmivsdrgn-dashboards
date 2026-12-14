@@ -10,6 +10,7 @@ import {
   groupGoals,
   saveGoal,
   todayVN,
+  formatDate,
   type Goal,
   type GoalInput,
 } from "@notebook/shared";
@@ -17,6 +18,7 @@ import { AppShell } from "@/components/app-shell";
 import { SelectBar, SelectBox, useSelection, type Selection } from "@/components/select-bar";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
+import { useScrollIntoView } from "@/lib/use-scroll-into-view";
 
 export default function GoalsPage() {
   return (
@@ -121,6 +123,7 @@ function GoalsView() {
 }
 
 function GoalForm({ goal, onSave, onCancel }: { goal: Goal | null; onSave: (d: GoalInput, id?: string) => void; onCancel: () => void }) {
+  const formRef = useScrollIntoView<HTMLFormElement>(!!goal);
   const [title, setTitle] = useState(goal?.title ?? "");
   const [category, setCategory] = useState(goal?.category ?? "finance");
   const [target, setTarget] = useState(goal?.target_date ?? "");
@@ -128,6 +131,7 @@ function GoalForm({ goal, onSave, onCancel }: { goal: Goal | null; onSave: (d: G
 
   return (
     <form
+      ref={formRef}
       className="space-y-3"
       onSubmit={(e) => {
         e.preventDefault();
@@ -220,7 +224,7 @@ function GoalItem({ goal: g, sel, onPatch, onEdit, onDelete }: { goal: Goal; sel
       </div>
       {left !== null && !done && !dropped && (
         <p className={cn("text-[11px] font-semibold", left < 0 ? "text-rose-500" : "text-muted-foreground")}>
-          🎯 {g.target_date} · {left < 0 ? `${-left} days overdue` : `${left} days left`}
+          🎯 {formatDate(g.target_date!)} · {left < 0 ? `${-left} days overdue` : `${left} days left`}
         </p>
       )}
     </li>

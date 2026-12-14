@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { todayVN, type DateString } from "./date";
+import { formatShortDate, todayVN, type DateString } from "./date";
 
 // Thu chi cá nhân, chỉ VND (số nguyên đồng).
 
@@ -12,6 +12,8 @@ export interface MoneyCategory {
   icon: string;
   /** Thu nhập: ngày thường nhận trong tháng (1–31), để nhắc kê khai. */
   pay_day?: number | null;
+  /** Ngày cuối của khoảng nhận (vd 10–15); null = đúng ngày pay_day. */
+  pay_day_to?: number | null;
   sort_order: number;
   deleted_at: string | null;
 }
@@ -28,6 +30,8 @@ export interface Transaction {
   id: string;
   kind: MoneyKind;
   type?: TxType;
+  /** Khoản cho cả khoảng ngày: spent_on → spent_to (cùng tính vào tháng của spent_on). */
+  spent_to?: DateString | null;
   amount: number;
   category_id: string | null;
   spent_on: DateString;
@@ -47,7 +51,7 @@ export interface Budget {
 }
 
 export type TransactionInput = Pick<Transaction, "kind" | "amount" | "category_id" | "spent_on" | "note"> &
-  Partial<Pick<Transaction, "currency" | "foreign_amount" | "rate" | "type">>;
+  Partial<Pick<Transaction, "currency" | "foreign_amount" | "rate" | "type" | "spent_to">>;
 
 function unwrap<T>({ data, error }: { data: T | null; error: { message: string } | null }): T {
   if (error) throw new Error(error.message);
@@ -101,7 +105,7 @@ export async function getMoneyCategories(sb: SupabaseClient): Promise<MoneyCateg
 
 export async function saveMoneyCategory(
   sb: SupabaseClient,
-  c: Partial<Pick<MoneyCategory, "kind" | "name" | "icon" | "pay_day">> & { sort_order?: number },
+  c: Partial<Pick<MoneyCategory, "kind" | "name" | "icon" | "pay_day" | "pay_day_to">> & { sort_order?: number },
   id?: string,
 ): Promise<MoneyCategory> {
   const q = id ? sb.from("money_categories").update(c).eq("id", id) : sb.from("money_categories").insert(c);
@@ -228,4 +232,71 @@ export function typeStats(txs: Transaction[]) {
   const income = rows.reduce((s, r) => s + r.income, 0);
   const expense = rows.reduce((s, r) => s + r.expense, 0);
   return { rows, income, expense, balance: income - expense };
+}
+
+/**
+ * Gợi ý khoản cố định: các khoản Fixed của tháng trước mà tháng này chưa ghi
+ * (so theo thu/chi + danh mục + ghi chú).
+ */
+export async function getFixedSuggestions(sb: SupabaseClient, month: string): Promise<Transaction[]> {
+  const prev = monthRange(shiftMonth(month, -1));
+  const cur = monthRange(month);
+  const [last, now] = await Promise.all([
+    sb.from("transactions").select("*").eq("type", "fixed").gte("spent_on", prev.from).lte("spent_on", prev.to).order("spent_on"),
+    sb.from("transactions").select("*").eq("type", "fixed").gte("spent_on", cur.from).lte("spent_on", cur.to),
+  ]);
+  const key = (t: Transaction) => `${t.kind}|${t.category_id ?? ""}|${t.note.trim().toLowerCase()}`;
+  const have = new Set((unwrap(now) as Transaction[]).map(key));
+  const seen = new Set<string>();
+  return (unwrap(last) as Transaction[]).filter((t) => {
+    const k = key(t);
+    if (have.has(k) || seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+}
+
+/** Dòng log cho một khoản thu/chi, vd "💸 Spent 45.000 ₫ · 🍜 Food & drink · phở". */
+export function txLogText(t: TransactionInput, cat?: Pick<MoneyCategory, "icon" | "name"> | null): string {
+  const money =
+    t.currency && t.currency !== "VND" && t.foreign_amount
+      ? `${formatVND(t.amount)} (${t.foreign_amount} ${t.currency})`
+      : formatVND(t.amount);
+  const head = t.kind === "income" ? `💰 Received ${money}` : `💸 Spent ${money}`;
+  const tag = t.type === "fixed" ? " [fixed]" : t.type === "unexpected" ? " [unexpected]" : "";
+  const range = t.spent_to && t.spent_to !== t.spent_on ? `${formatShortDate(t.spent_on)} → ${formatShortDate(t.spent_to)}` : "";
+  return [head + tag, range, cat ? `${cat.icon} ${cat.name}` : "", t.note.trim()].filter(Boolean).join(" · ");
+}
+
+/** Ghi khoản thu/chi vào log của ngày đó (hôm nay: giờ hiện tại; ngày khác: 12:00). */
+export async function addTxToLog(sb: SupabaseClient, t: TransactionInput, cat?: Pick<MoneyCategory, "icon" | "name"> | null) {
+  const at = t.spent_on === todayVN() ? new Date() : new Date(`${t.spent_on}T12:00:00+07:00`);
+  const { error } = await sb.rpc("add_entry", { p_text: txLogText(t, cat), p_logged_at: at.toISOString() });
+  if (error) throw new Error(error.message);
+}
+
+/** "15" → {15, null}; "10-15" / "10–15" / "10 đến 15" → {10, 15}; rỗng → {null, null}; sai → undefined. */
+export function parsePayday(text: string): { pay_day: number | null; pay_day_to: number | null } | undefined {
+  const t = text.trim();
+  if (!t) return { pay_day: null, pay_day_to: null };
+  const m = /^(\d{1,2})(?:\s*(?:-|–|~|to|đến)\s*(\d{1,2}))?$/i.exec(t);
+  if (!m) return undefined;
+  const a = Number(m[1]);
+  const b = m[2] ? Number(m[2]) : null;
+  if (a < 1 || a > 31 || (b !== null && (b < 1 || b > 31 || b < a))) return undefined;
+  return { pay_day: a, pay_day_to: b === a ? null : b };
+}
+
+/** {10, 15} → "10–15"; {15, null} → "15". */
+export const paydayLabel = (c: Pick<MoneyCategory, "pay_day" | "pay_day_to">) =>
+  c.pay_day ? (c.pay_day_to ? `${c.pay_day}–${c.pay_day_to}` : String(c.pay_day)) : "";
+
+/**
+ * Hiển thị dấu chấm ngăn cách hàng nghìn trong lúc gõ: "1000000" → "1.000.000".
+ * Chỉ áp dụng khi chỉ có chữ số (và dấu chấm); gõ kiểu "45k", "1,5tr" thì giữ nguyên.
+ */
+export function groupDigits(text: string): string {
+  if (!/^[\d.]*$/.test(text)) return text;
+  const digits = text.replace(/\./g, "").replace(/^0+(?=\d)/, "");
+  return digits.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 }

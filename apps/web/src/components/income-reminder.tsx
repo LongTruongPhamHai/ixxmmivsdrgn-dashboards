@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { BellRing } from "lucide-react";
-import { getDueIncome, type MoneyCategory } from "@notebook/shared";
+import { paydayLabel, getDueIncome, type MoneyCategory } from "@notebook/shared";
 import { supabase } from "@/lib/supabase";
 
 /** Nhắc kê khai thu nhập: tới ngày nhận trong tháng mà chưa ghi khoản nào. */
@@ -18,7 +18,7 @@ export function IncomeReminder({ link = true, refreshKey }: { link?: boolean; re
     <>
       <BellRing className="h-4 w-4 shrink-0" />
       <span className="flex-1">
-        Payday: log your {due.map((c) => `${c.icon} ${c.name}`).join(", ")} for this month
+        Payday: log your {due.map((c) => `${c.icon} ${c.name} (day ${paydayLabel(c)})`).join(", ")} for this month
         {link && <span className="font-semibold underline-offset-2 group-hover:underline"> → Expenses</span>}
       </span>
     </>

@@ -13,6 +13,9 @@ import {
   type PeriodKind,
   type PeriodNote,
   type PeriodNoteInput,
+  formatDate,
+  parseDateInput,
+  datePlaceholder,
 } from "@notebook/shared";
 import { queryClient } from "@/lib/query";
 import { supabase } from "@/lib/supabase";
@@ -132,15 +135,17 @@ function NoteEditor({
   onCancel: () => void;
 }) {
   const [title, setTitle] = useState(initial.title);
-  const [start, setStart] = useState(initial.period_start);
-  const [end, setEnd] = useState(initial.period_end);
+  const [startText, setStart] = useState(formatDate(initial.period_start));
+  const [endText, setEnd] = useState(formatDate(initial.period_end));
+  const start = parseDateInput(startText);
+  const end = parseDateInput(endText);
   const md = useMdInput(initial.body);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   const submit = async () => {
     if (!title.trim()) return setError("Title is required.");
-    if (!DATE_RE.test(start) || !DATE_RE.test(end) || end < start) return setError("Dates must be YYYY-MM-DD, end after start.");
+    if (!start || !end || end < start) return setError(`Dates must be ${datePlaceholder()}, end after start.`);
     setBusy(true);
     try {
       await onSave({ title: title.trim(), period_start: start, period_end: end, body: md.value });
@@ -155,9 +160,9 @@ function NoteEditor({
     <View style={[styles.editor, { borderColor: c.primary }]}>
       <TextInput value={title} onChangeText={setTitle} placeholder="Title" placeholderTextColor={c.subtle} style={[input, { fontWeight: "700" }]} />
       <View style={[styles.row, { gap: 6 }]}>
-        <TextInput value={start} onChangeText={setStart} placeholder="YYYY-MM-DD" placeholderTextColor={c.subtle} style={[input, { flex: 1 }]} />
+        <TextInput value={startText} onChangeText={setStart} placeholder={datePlaceholder()} placeholderTextColor={c.subtle} style={[input, { flex: 1 }]} />
         <Text style={{ color: c.subtle }}>→</Text>
-        <TextInput value={end} onChangeText={setEnd} placeholder="YYYY-MM-DD" placeholderTextColor={c.subtle} style={[input, { flex: 1 }]} />
+        <TextInput value={endText} onChangeText={setEnd} placeholder={datePlaceholder()} placeholderTextColor={c.subtle} style={[input, { flex: 1 }]} />
       </View>
       <MdToolbar onFormat={md.format} c={c} />
       <TextInput

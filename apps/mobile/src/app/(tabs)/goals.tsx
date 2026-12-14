@@ -10,6 +10,9 @@ import {
   groupGoals,
   saveGoal,
   todayVN,
+  formatDate,
+  parseDateInput,
+  datePlaceholder,
   type Goal,
   type GoalInput,
 } from "@notebook/shared";
@@ -22,15 +25,10 @@ import { useColors, type Colors } from "@/lib/theme";
 
 const refresh = () => queryClient.invalidateQueries({ queryKey: ["goals"] });
 
-/** "31/12/2027" hoặc "2027-12-31" → "2027-12-31"; rỗng → null; sai → undefined. */
+/** Ô ngày gõ tay: rỗng → null; sai → undefined. */
 function parseDate(text: string): string | null | undefined {
-  const t = text.trim();
-  if (!t) return null;
-  const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(t) ?? /^(\d{4})-(\d{2})-(\d{2})$/.exec(t);
-  if (!m) return undefined;
-  const [y, mo, d] = t.includes("/") ? [m[3], m[2], m[1]] : [m[1], m[2], m[3]];
-  const iso = `${y}-${mo.padStart(2, "0")}-${d.padStart(2, "0")}`;
-  return Number.isNaN(Date.parse(iso)) ? undefined : iso;
+  if (!text.trim()) return null;
+  return parseDateInput(text) ?? undefined;
 }
 
 export default function GoalsScreen() {
@@ -134,7 +132,7 @@ export default function GoalsScreen() {
                     </View>
                     {left !== null && !done && !dropped && (
                       <Text style={{ color: left < 0 ? c.danger : c.subtle, fontSize: 11, fontWeight: "600" }}>
-                        🎯 {g.target_date} · {left < 0 ? `${-left} days overdue` : `${left} days left`}
+                        🎯 {formatDate(g.target_date!)} · {left < 0 ? `${-left} days overdue` : `${left} days left`}
                       </Text>
                     )}
                   </Pressable>
@@ -167,7 +165,7 @@ function NewGoal({ c }: { c: Colors }) {
   const add = async () => {
     if (!title.trim()) return setError("Enter a goal");
     const date = parseDate(target);
-    if (date === undefined) return setError("Target date: DD/MM/YYYY");
+    if (date === undefined) return setError(`Target date: ${datePlaceholder()}`);
     try {
       await saveGoal(supabase, { category, title: title.trim(), target_date: date, notes: notes.trim() });
       setTitle("");
@@ -197,7 +195,7 @@ function NewGoal({ c }: { c: Colors }) {
         ))}
       </View>
       <TextInput value={title} onChangeText={setTitle} placeholder="e.g. Save 200 million VND" placeholderTextColor={c.subtle} style={[styles.input, { borderColor: c.border, color: c.text }]} />
-      <TextInput value={target} onChangeText={setTarget} placeholder="Target date DD/MM/YYYY (optional)" placeholderTextColor={c.subtle} keyboardType="numbers-and-punctuation" style={[styles.input, { borderColor: c.border, color: c.text }]} />
+      <TextInput value={target} onChangeText={setTarget} placeholder={`Target date ${datePlaceholder()} (optional)`} placeholderTextColor={c.subtle} keyboardType="numbers-and-punctuation" style={[styles.input, { borderColor: c.border, color: c.text }]} />
       <TextInput value={notes} onChangeText={setNotes} placeholder="Why it matters, plan… (optional)" placeholderTextColor={c.subtle} multiline style={[styles.input, { borderColor: c.border, color: c.text, minHeight: 60 }]} />
       {!!error && <Text style={{ color: c.danger, fontSize: 12 }}>{error}</Text>}
       <Pressable onPress={() => void add()} style={[styles.primary, { backgroundColor: c.primary }]}>

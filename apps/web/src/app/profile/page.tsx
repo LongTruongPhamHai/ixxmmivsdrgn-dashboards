@@ -5,10 +5,12 @@ import { LogOut } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { AndroidDownload, VersionLabel } from "@/components/android-download";
 import { DataTransfer } from "@/components/data-transfer";
+import { SecuritySessions } from "@/components/security-sessions";
 import { isCancelled, passkeySupported, registerPasskey } from "@/lib/passkey";
 import { useTheme, type Theme } from "@/components/theme-provider";
 import { useAuth } from "@/lib/auth-context";
 import { supabase } from "@/lib/supabase";
+import { getDateFormat, setDateFormat, type DateFormat } from "@notebook/shared";
 
 export default function ProfilePage() {
   return (
@@ -34,8 +36,12 @@ function Profile() {
       <Card title="Sign-in & devices">
         <Devices />
       </Card>
+      <Card title="Security · signed-in devices">
+        <SecuritySessions />
+      </Card>
       <Card title="Appearance">
         <ThemePicker />
+        <DateFormatPicker />
       </Card>
       <Card title="Data · Word (.docx)">
         <DataTransfer userId={user.id} />
@@ -224,6 +230,33 @@ const themes: { value: Theme; label: string }[] = [
   { value: "dark-emerald", label: "Dark · emerald" },
   { value: "dark-purple", label: "Dark · purple" },
 ];
+
+function DateFormatPicker() {
+  const [f, setF] = useState<DateFormat>(getDateFormat);
+  const pick = (v: DateFormat) => {
+    localStorage.setItem("date-format", v);
+    setDateFormat(v);
+    setF(v);
+    window.location.reload(); // vẽ lại mọi ngày trên trang
+  };
+  return (
+    <div className="mt-4 space-y-2">
+      <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Date format</p>
+      <div className="grid grid-cols-2 gap-2">
+        {(["dmy", "ymd"] as const).map((v) => (
+          <button
+            key={v}
+            type="button"
+            onClick={() => v !== f && pick(v)}
+            className={`rounded-lg border px-3 py-2 text-sm font-medium transition-colors ${f === v ? "border-primary bg-primary/10 text-primary" : "border-border hover:bg-muted"}`}
+          >
+            {v === "dmy" ? "DD/MM/YYYY" : "YYYY/MM/DD"}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 function ThemePicker() {
   const { theme, setTheme, mounted } = useTheme();

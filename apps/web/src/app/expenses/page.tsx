@@ -14,6 +14,11 @@ import {
   monthRange,
   moneyStats,
   typeStats,
+  getFixedSuggestions,
+  parsePayday,
+  groupDigits,
+  paydayLabel,
+  addTxToLog,
   TX_TYPES,
   type TxType,
   parseVND,
@@ -26,6 +31,8 @@ import {
   setBudget,
   shiftMonth,
   todayVN,
+  daysBetween,
+  formatShortDate,
   type Budget,
   type MoneyCategory,
   type MoneyKind,
@@ -36,6 +43,7 @@ import { SelectBar, SelectBox, useSelection } from "@/components/select-bar";
 import { IncomeReminder } from "@/components/income-reminder";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
+import { useScrollIntoView } from "@/lib/use-scroll-into-view";
 
 export default function ExpensesPage() {
   return (
@@ -135,8 +143,18 @@ function ExpensesView() {
         <Stat label="Left" value={formatVND(ts.balance)} tone={ts.balance < 0 ? "text-rose-600 dark:text-rose-400" : ""} />
       </div>
 
+      <FixedSuggestions
+        month={month}
+        refreshKey={txs}
+        catById={catById}
+        day={month === todayVN().slice(0, 7) ? todayVN() : monthRange(month).from}
+        onLogged={loadTxs}
+        onEdit={(t) => setEditing(t)}
+        onError={fail}
+      />
+
       <TxForm
-        key={editing?.id ?? "new"}
+        key={editing ? editing.id || `tpl-${editing.note}-${editing.amount}` : "new"}
         cats={cats}
         editing={editing}
         defaultDay={month === todayVN().slice(0, 7) ? todayVN() : monthRange(month).from}
@@ -216,6 +234,11 @@ function ExpensesView() {
                         )}
                         {t.note || c?.name || "—"}
                         {t.note && c && <span className="ml-2 text-xs text-muted-foreground">{c.name}</span>}
+                        {t.spent_to && t.spent_to !== t.spent_on && (
+                          <span className="ml-2 text-xs text-muted-foreground">
+                            {formatShortDate(t.spent_on)} → {formatShortDate(t.spent_to)}
+                          </span>
+                        )}
                         {t.currency && t.currency !== "VND" && t.foreign_amount != null && (
                           <span className="ml-2 rounded bg-muted px-1.5 py-0.5 text-[11px] font-semibold text-muted-foreground">
                             {formatMoney(Number(t.foreign_amount), t.currency)}
@@ -249,6 +272,106 @@ function ExpensesView() {
   );
 }
 
+/** Ghi kèm vào log ngày đó (nhớ lựa chọn trên máy này). */
+const toLogPref = () => typeof localStorage === "undefined" || localStorage.getItem("tx-to-log") !== "0";
+
+/** Gợi ý các khoản cố định của tháng trước chưa ghi tháng này. Chỉ ghi khi bấm. */
+function FixedSuggestions({
+  month,
+  refreshKey,
+  catById,
+  day,
+  onLogged,
+  onEdit,
+  onError,
+}: {
+  month: string;
+  refreshKey: unknown;
+  catById: Map<string, MoneyCategory>;
+  day: string;
+  onLogged: () => void;
+  onEdit: (t: Transaction) => void;
+  onError: (e: unknown) => void;
+}) {
+  const [items, setItems] = useState<Transaction[]>([]);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [amounts, setAmounts] = useState<Record<string, string>>({});
+  useEffect(() => {
+    getFixedSuggestions(supabase, month).then(setItems, () => setItems([]));
+  }, [month, refreshKey]);
+  if (!items.length) return null;
+
+  const log = async (t: Transaction) => {
+    const typed = amounts[t.id];
+    const amount = typed === undefined ? t.amount : parseVND(typed);
+    if (!amount) return onError(new Error("Enter a valid amount, e.g. 20tr"));
+    const changed = amount !== t.amount;
+    setBusy(t.id);
+    try {
+      const input = {
+        kind: t.kind,
+        type: "fixed" as const,
+        amount,
+        category_id: t.category_id,
+        spent_on: day,
+        note: t.note,
+        // đổi số bằng VND thì không còn là số ngoại tệ cũ
+        currency: changed ? "VND" : t.currency,
+        foreign_amount: changed ? null : t.foreign_amount,
+        rate: changed ? null : t.rate,
+      };
+      await saveTransaction(supabase, input);
+      if (toLogPref()) await addTxToLog(supabase, input, t.category_id ? catById.get(t.category_id) : null);
+      onLogged();
+    } catch (e) {
+      onError(e);
+    }
+    setBusy(null);
+  };
+
+  return (
+    <section className="ui-fade space-y-2 rounded-2xl border border-sky-500/30 bg-sky-500/5 p-4">
+      <h2 className="text-sm font-bold text-sky-700 dark:text-sky-300">Fixed items from last month · not logged yet</h2>
+      {items.map((t) => {
+        const c = t.category_id ? catById.get(t.category_id) : undefined;
+        return (
+          <div key={t.id} className="flex items-center gap-2 text-sm">
+            <span>{c?.icon ?? "•"}</span>
+            <span className="min-w-0 flex-1 truncate">{t.note || c?.name || "—"}</span>
+            <span className={cn("text-xs font-semibold", t.kind === "income" ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400")}>
+              {t.kind === "income" ? "Income" : "Expense"}
+            </span>
+            <input
+              value={amounts[t.id] ?? groupDigits(String(t.amount))}
+              onChange={(e) => setAmounts({ ...amounts, [t.id]: groupDigits(e.target.value) })}
+              onKeyDown={(e) => e.key === "Enter" && void log(t)}
+              title={`Last month: ${formatVND(t.amount)}. Change it if this month is different.`}
+              inputMode="decimal"
+              className="w-32 rounded-lg border border-border bg-background px-2 py-1 text-right text-sm tabular-nums"
+            />
+            <button
+              type="button"
+              onClick={() => onEdit({ ...t, id: "", spent_on: day })}
+              title="Open in the form to change category, date or note"
+              className="rounded-lg border border-border px-2.5 py-1 text-xs font-semibold hover:bg-muted"
+            >
+              More…
+            </button>
+            <button
+              type="button"
+              disabled={busy === t.id}
+              onClick={() => void log(t)}
+              className="rounded-lg bg-primary px-3 py-1 text-xs font-semibold text-primary-foreground disabled:opacity-50"
+            >
+              Log
+            </button>
+          </div>
+        );
+      })}
+    </section>
+  );
+}
+
 function Stat({ label, value, tone, sub }: { label: string; value: string; tone?: string; sub?: string }) {
   return (
     <div className="rounded-2xl border border-border bg-card p-4">
@@ -274,12 +397,13 @@ function TxForm({
   onCancel: () => void;
   onError: (e: unknown) => void;
 }) {
+  const formRef = useScrollIntoView<HTMLFormElement>(!!editing);
   const [kind, setKind] = useState<MoneyKind>(editing?.kind ?? "expense");
   const [type, setType] = useState<TxType>(editing?.type ?? "daily");
   const [currency, setCurrency] = useState<string>(
     () => editing?.currency ?? (typeof localStorage !== "undefined" ? localStorage.getItem("tx-currency") : null) ?? "VND",
   );
-  const [amount, setAmount] = useState(editing ? String(editing.currency && editing.currency !== "VND" ? editing.foreign_amount : editing.amount) : "");
+  const [amount, setAmount] = useState(editing ? (editing.currency && editing.currency !== "VND" ? String(editing.foreign_amount) : groupDigits(String(editing.amount))) : "");
   const [rate, setRate] = useState<number | null>(1);
   const [rateErr, setRateErr] = useState("");
   useEffect(() => {
@@ -291,33 +415,38 @@ function TxForm({
   }, [currency]);
   const [categoryId, setCategoryId] = useState(editing?.category_id ?? "");
   const [day, setDay] = useState(editing?.spent_on ?? defaultDay);
+  const [toDay, setToDay] = useState(editing?.spent_to ?? "");
+  const [perDay, setPerDay] = useState(false);
   const [note, setNote] = useState(editing?.note ?? "");
   const [busy, setBusy] = useState(false);
+  const [toLog, setToLog] = useState(toLogPref);
 
   const options = cats.filter((c) => c.kind === kind && (!c.deleted_at || c.id === categoryId));
   const foreign = currency === "VND" ? null : parseForeign(amount);
   const parsed = currency === "VND" ? parseVND(amount) : foreign && rate ? Math.round(foreign * rate) : null;
   const cat = options.find((c) => c.id === categoryId) ? categoryId : (options[0]?.id ?? "");
+  const ranged = type === "daily" && !!toDay && toDay > day;
+  const days = ranged ? daysBetween(day, toDay) + 1 : 1;
+  const total = parsed ? (ranged && perDay ? parsed * days : parsed) : null;
 
   const submit = async () => {
-    if (!parsed) return;
+    if (!total) return;
     setBusy(true);
     try {
-      await saveTransaction(
-        supabase,
-        {
-          kind,
-          amount: parsed,
-          category_id: cat || null,
-          spent_on: day,
-          note: note.trim(),
-          type,
-          currency,
-          foreign_amount: currency === "VND" ? null : foreign,
-          rate: currency === "VND" ? null : rate,
-        },
-        editing?.id,
-      );
+      const input = {
+        kind,
+        amount: total!,
+        category_id: cat || null,
+        spent_on: day,
+        spent_to: ranged ? toDay : null,
+        note: note.trim(),
+        type,
+        currency,
+        foreign_amount: currency === "VND" ? null : foreign,
+        rate: currency === "VND" ? null : rate,
+      };
+      await saveTransaction(supabase, input, editing?.id || undefined);
+      if (!editing?.id && toLog) await addTxToLog(supabase, input, options.find((c) => c.id === cat));
       setAmount("");
       setNote("");
       onDone();
@@ -327,94 +456,149 @@ function TxForm({
     setBusy(false);
   };
 
+  const hint = currency !== "VND"
+    ? rateErr || (rate ? `${parsed ? `≈ ${formatVND(parsed)} · ` : ""}1 ${currency} = ${formatVND(rate)}` : "Getting rate…")
+    : parsed && amount.trim() !== groupDigits(String(parsed))
+      ? formatVND(parsed)
+      : "";
+
   return (
     <form
+      ref={formRef}
       onSubmit={(e) => {
         e.preventDefault();
         void submit();
       }}
-      className={cn("flex flex-wrap items-center gap-2 rounded-2xl border bg-card p-3", editing ? "border-primary/40" : "border-border")}
+      className={cn("space-y-2 rounded-2xl border bg-card p-3", editing ? "border-primary/40" : "border-border")}
     >
-      <div className="flex rounded-lg border border-border p-0.5">
-        {(["expense", "income"] as const).map((k) => (
-          <button
-            key={k}
-            type="button"
-            onClick={() => setKind(k)}
-            className={cn(
-              "rounded-md px-3 py-1 text-xs font-semibold",
-              kind === k ? (k === "expense" ? "bg-rose-500 text-white" : "bg-emerald-600 text-white") : "text-muted-foreground",
-            )}
-          >
-            {k === "expense" ? "Expense" : "Income"}
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="flex rounded-lg border border-border p-0.5">
+          {(["expense", "income"] as const).map((k) => (
+            <button
+              key={k}
+              type="button"
+              onClick={() => setKind(k)}
+              className={cn(
+                "rounded-md px-3 py-1 text-xs font-semibold",
+                kind === k ? (k === "expense" ? "bg-rose-500 text-white" : "bg-emerald-600 text-white") : "text-muted-foreground",
+              )}
+            >
+              {k === "expense" ? "Expense" : "Income"}
+            </button>
+          ))}
+        </div>
+        <div className="flex rounded-lg border border-border p-0.5">
+          {TX_TYPES.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              title={t.hint}
+              onClick={() => setType(t.id)}
+              className={cn("rounded-md px-3 py-1 text-xs font-semibold", type === t.id ? "bg-primary text-primary-foreground" : "text-muted-foreground")}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+        {editing && (
+          <button type="button" onClick={onCancel} aria-label="Cancel edit" className="ml-auto rounded p-1 text-muted-foreground hover:bg-muted">
+            <X className="h-4 w-4" />
           </button>
-        ))}
-      </div>
-      <div className="flex rounded-lg border border-border p-0.5">
-        {TX_TYPES.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            title={t.hint}
-            onClick={() => setType(t.id)}
-            className={cn("rounded-md px-3 py-1 text-xs font-semibold", type === t.id ? "bg-primary text-primary-foreground" : "text-muted-foreground")}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
-      <select
-        value={currency}
-        onChange={(e) => setCurrency(e.target.value)}
-        aria-label="Currency"
-        className="rounded-lg border border-border bg-background px-2 py-1.5 text-sm"
-      >
-        {CURRENCIES.map((c) => (
-          <option key={c.code} value={c.code}>
-            {c.code}
-          </option>
-        ))}
-      </select>
-      <div className="relative">
-        <input
-          autoFocus={!!editing}
-          value={amount}
-          onChange={(e) => setAmount(e.target.value)}
-          placeholder={currency === "VND" ? "Amount (e.g. 45k, 1.2tr)" : `Amount in ${currency}`}
-          inputMode="decimal"
-          className="w-44 rounded-lg border border-border bg-background px-3 py-1.5 text-sm"
-        />
-        {currency !== "VND" ? (
-          <span className={cn("absolute -bottom-4 left-1 whitespace-nowrap text-[10px]", rateErr ? "text-rose-500" : "text-muted-foreground")}>
-            {rateErr || (rate ? `${parsed ? `≈ ${formatVND(parsed)} · ` : ""}1 ${currency} = ${formatVND(rate)}` : "Getting rate…")}
-          </span>
-        ) : (
-          parsed &&
-          amount.trim() !== String(parsed) && <span className="absolute -bottom-4 left-1 text-[10px] text-muted-foreground">{formatVND(parsed)}</span>
         )}
       </div>
-      <select value={cat} onChange={(e) => setCategoryId(e.target.value)} className="rounded-lg border border-border bg-background px-2 py-1.5 text-sm">
-        {options.map((c) => (
-          <option key={c.id} value={c.id}>
-            {c.icon} {c.name}
-          </option>
-        ))}
-      </select>
-      <input type="date" value={day} onChange={(e) => setDay(e.target.value)} className="rounded-lg border border-border bg-background px-2 py-1.5 text-sm" />
-      <input
-        value={note}
-        onChange={(e) => setNote(e.target.value)}
-        placeholder="Note"
-        className="min-w-32 flex-1 rounded-lg border border-border bg-background px-3 py-1.5 text-sm"
-      />
-      <button type="submit" disabled={!parsed || busy} className="rounded-lg bg-primary px-4 py-1.5 text-sm font-semibold text-primary-foreground disabled:opacity-50">
-        {editing ? "Save" : "Add"}
-      </button>
-      {editing && (
-        <button type="button" onClick={onCancel} aria-label="Cancel edit" className="rounded p-1 text-muted-foreground hover:bg-muted">
-          <X className="h-4 w-4" />
-        </button>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="flex min-w-56 flex-1 overflow-hidden rounded-lg border border-border bg-background focus-within:border-primary">
+          <select
+            value={currency}
+            onChange={(e) => setCurrency(e.target.value)}
+            aria-label="Currency"
+            className="border-r border-border bg-muted/50 px-2 text-sm font-semibold"
+          >
+            {CURRENCIES.map((c) => (
+              <option key={c.code} value={c.code}>
+                {c.code}
+              </option>
+            ))}
+          </select>
+          <input
+            autoFocus={!!editing}
+            value={amount}
+            onChange={(e) => setAmount(currency === "VND" ? groupDigits(e.target.value) : e.target.value)}
+            placeholder={currency === "VND" ? "Amount (e.g. 45k, 1.2tr)" : `Amount in ${currency}`}
+            inputMode="decimal"
+            className="min-w-0 flex-1 bg-transparent px-3 py-1.5 text-sm focus:outline-hidden"
+          />
+        </div>
+        <select value={cat} onChange={(e) => setCategoryId(e.target.value)} className="rounded-lg border border-border bg-background px-2 py-1.5 text-sm">
+          {options.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.icon} {c.name}
+            </option>
+          ))}
+        </select>
+        <input type="date" value={day} onChange={(e) => setDay(e.target.value)} title={type === "daily" ? "From" : "Date"} className="rounded-lg border border-border bg-background px-2 py-1.5 text-sm" />
+        {type === "daily" && (
+          <>
+            <span className="text-xs text-muted-foreground">to</span>
+            <input
+              type="date"
+              value={toDay}
+              min={day}
+              onChange={(e) => setToDay(e.target.value)}
+              title="Until (optional): one entry for a range of days"
+              className="rounded-lg border border-border bg-background px-2 py-1.5 text-sm"
+            />
+            {toDay && (
+              <button type="button" onClick={() => setToDay("")} aria-label="Clear end date" className="rounded p-1 text-muted-foreground hover:bg-muted">
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </>
+        )}
+      </div>
+      {hint && <p className={cn("px-1 text-xs", rateErr ? "text-rose-500" : "text-muted-foreground")}>{hint}</p>}
+      {ranged && (
+        <div className="flex flex-wrap items-center gap-2 px-1 text-xs">
+          <span className="text-muted-foreground">{days} days ·</span>
+          <div className="flex rounded-lg border border-border p-0.5">
+            {[false, true].map((v) => (
+              <button
+                key={String(v)}
+                type="button"
+                onClick={() => setPerDay(v)}
+                className={cn("rounded-md px-2.5 py-0.5 font-semibold", perDay === v ? "bg-primary text-primary-foreground" : "text-muted-foreground")}
+              >
+                {v ? "Amount is per day" : "Amount is the total"}
+              </button>
+            ))}
+          </div>
+          {parsed && <span className="font-semibold">= {formatVND(total!)} total</span>}
+        </div>
       )}
+
+      <div className="flex gap-2">
+        <input
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          placeholder="Note"
+          className="min-w-0 flex-1 rounded-lg border border-border bg-background px-3 py-1.5 text-sm"
+        />
+        {!editing?.id && (
+          <label className="flex shrink-0 cursor-pointer items-center gap-1.5 text-xs text-muted-foreground" title="Also write a line in that day's log">
+            <input
+              type="checkbox"
+              checked={toLog}
+              onChange={(e) => (setToLog(e.target.checked), localStorage.setItem("tx-to-log", e.target.checked ? "1" : "0"))}
+              className="accent-primary"
+            />
+            Add to log
+          </label>
+        )}
+        <button type="submit" disabled={!total || busy} className="rounded-lg bg-primary px-5 py-1.5 text-sm font-semibold text-primary-foreground disabled:opacity-50">
+          {editing?.id ? "Save" : "Add"}
+        </button>
+      </div>
     </form>
   );
 }
@@ -474,17 +658,15 @@ function Settings({
                 {kind === "expense" && <BudgetInput value={budgetOf(c.id)} onSave={(v) => run(setBudget(supabase, c.id, v))} small />}
                 {kind === "income" && (
                   <input
-                    type="number"
-                    min={1}
-                    max={31}
-                    defaultValue={c.pay_day ?? ""}
-                    placeholder="Day"
-                    title="Usual payday (day of month): you get a reminder from that day until it is logged"
+                    defaultValue={paydayLabel(c)}
+                    placeholder="Payday e.g. 10-15"
+                    title="Day or range of days you usually get it, e.g. 15 or 10-15. You get a reminder from the first day until it is logged."
                     onBlur={(e) => {
-                      const v = e.target.value ? Math.min(31, Math.max(1, Math.round(Number(e.target.value)))) : null;
-                      if (v !== (c.pay_day ?? null)) run(saveMoneyCategory(supabase, { pay_day: v }, c.id));
+                      const v = parsePayday(e.target.value);
+                      if (!v) return onError(new Error("Payday: a day (15) or a range (10-15), 1–31"));
+                      if (v.pay_day !== (c.pay_day ?? null) || v.pay_day_to !== (c.pay_day_to ?? null)) run(saveMoneyCategory(supabase, v, c.id));
                     }}
-                    className="w-20 rounded-lg border border-border bg-background px-2 py-1 text-sm"
+                    className="w-36 rounded-lg border border-border bg-background px-2 py-1 text-sm"
                     aria-label="Payday"
                   />
                 )}
@@ -506,17 +688,17 @@ function Settings({
 }
 
 function BudgetInput({ value, onSave, small }: { value?: number; onSave: (v: number | null) => void; small?: boolean }) {
-  const [text, setText] = useState(value ? String(value) : "");
-  useEffect(() => setText(value ? String(value) : ""), [value]);
+  const [text, setText] = useState(value ? groupDigits(String(value)) : "");
+  useEffect(() => setText(value ? groupDigits(String(value)) : ""), [value]);
   const commit = () => {
     const v = text.trim() ? parseVND(text) : null;
-    if (text.trim() && !v) return setText(value ? String(value) : "");
+    if (text.trim() && !v) return setText(value ? groupDigits(String(value)) : "");
     if ((v ?? undefined) !== value) onSave(v);
   };
   return (
     <input
       value={text}
-      onChange={(e) => setText(e.target.value)}
+      onChange={(e) => setText(groupDigits(e.target.value))}
       onBlur={commit}
       onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
       placeholder={small ? "Budget" : "e.g. 10tr — empty = no budget"}
