@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, type KeyboardEvent } from "react";
-import { Ban, CalendarClock, Check, Flag, GripVertical, Play, RotateCcw, Trash2 } from "lucide-react";
+import { Ban, CalendarClock, Hourglass, Check, Flag, GripVertical, Play, RotateCcw, Trash2 } from "lucide-react";
 import {
   addTask,
   todayVN,
@@ -226,6 +226,7 @@ export function TaskList({ date, tasks, editable, onTasksChange, onError }: Prop
                   ↻ from {shortDay(task.original_date)} · {carried}d late
                 </span>
               )}
+              {task.due_date && !done && !dropped && <DueBadge due={task.due_date} />}
               {task.recurring_id && (
                 <span title="Daily task" className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">
                   daily
@@ -268,6 +269,13 @@ export function TaskList({ date, tasks, editable, onTasksChange, onError }: Prop
                     {dropped ? <RotateCcw className="h-3.5 w-3.5" /> : <Ban className="h-3.5 w-3.5" />}
                   </IconButton>
                   {!done && !dropped && <MoveButton onPick={(d) => moveTo(task, d)} />}
+                  {!done && !dropped && (
+                    <MoveButton
+                      due
+                      onPick={(d) => patch(task, { due_date: d })}
+                      onClear={task.due_date ? () => patch(task, { due_date: null }) : undefined}
+                    />
+                  )}
                   <IconButton label="Delete" onClick={() => remove(task)} danger>
                     <Trash2 className="h-3.5 w-3.5" />
                   </IconButton>
@@ -282,13 +290,30 @@ export function TaskList({ date, tasks, editable, onTasksChange, onError }: Prop
 }
 
 /** Nút lịch: mở bộ chọn ngày, chọn xong thì dời task sang ngày đó. */
-function MoveButton({ onPick }: { onPick: (date: DateString) => void }) {
+function DueBadge({ due }: { due: DateString }) {
+  const left = daysBetween(todayVN(), due);
+  const text = left < 0 ? `overdue ${-left}d` : left === 0 ? "due today" : `due ${shortDay(due)} · ${left}d`;
+  return (
+    <span
+      title={`Deadline ${shortDay(due)}: stays on today until done`}
+      className={cn(
+        "shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold",
+        left <= 0 ? "bg-rose-500/10 text-rose-600 dark:text-rose-400" : "bg-violet-500/10 text-violet-600 dark:text-violet-400",
+      )}
+    >
+      ⏳ {text}
+    </span>
+  );
+}
+
+function MoveButton({ onPick, due, onClear }: { onPick: (date: DateString) => void; due?: boolean; onClear?: () => void }) {
   const ref = useRef<HTMLInputElement>(null);
   return (
     <span className="relative">
       <IconButton
-        label="Move to another day"
+        label={onClear ? "Remove deadline" : due ? "Set a deadline (stays on today until done)" : "Move to another day"}
         onClick={() => {
+          if (onClear) return onClear();
           const el = ref.current;
           if (!el) return;
           el.value = "";
@@ -296,7 +321,7 @@ function MoveButton({ onPick }: { onPick: (date: DateString) => void }) {
           else el.click();
         }}
       >
-        <CalendarClock className="h-3.5 w-3.5" />
+        {due ? <Hourglass className={cn("h-3.5 w-3.5", onClear && "text-violet-500")} /> : <CalendarClock className="h-3.5 w-3.5" />}
       </IconButton>
       <input
         ref={ref}
@@ -304,7 +329,7 @@ function MoveButton({ onPick }: { onPick: (date: DateString) => void }) {
         min={todayVN()}
         tabIndex={-1}
         aria-hidden
-        onChange={(e) => onPick(e.target.value)}
+        onChange={(e) => e.target.value && onPick(e.target.value)}
         className="pointer-events-none absolute bottom-0 right-0 h-0 w-0 opacity-0"
       />
     </span>

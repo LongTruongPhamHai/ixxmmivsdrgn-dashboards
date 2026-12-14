@@ -15,6 +15,8 @@ export interface Task {
   planned_for: DateString;
   original_date: DateString;
   carry_count: number;
+  /** Hạn chót: task hiện ở ngày đang làm, chưa xong thì tự trôi sang ngày sau, không để lại dấu. */
+  due_date?: DateString | null;
   /** Bản này đã được chép sang ngày nào (task chưa xong, bị dời). */
   carried_to?: DateString | null;
   /** Bản này được chép từ task nào của ngày trước. */

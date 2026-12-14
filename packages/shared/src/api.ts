@@ -35,7 +35,7 @@ export async function addTask(sb: SupabaseClient, task: NewTask): Promise<Task> 
 }
 
 export type TaskPatch = Partial<
-  Pick<Task, "title" | "notes" | "status" | "priority" | "planned_for" | "original_date" | "sort_order">
+  Pick<Task, "title" | "notes" | "status" | "priority" | "planned_for" | "original_date" | "sort_order" | "due_date">
 >;
 
 export async function updateTask(sb: SupabaseClient, id: string, patch: TaskPatch): Promise<Task> {

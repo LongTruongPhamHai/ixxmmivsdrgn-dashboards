@@ -38,7 +38,7 @@ export function TaskSection({ tasks, editable, api, c }: Props) {
   const [title, setTitle] = useState("");
   const [menuFor, setMenuFor] = useState<Task | null>(null);
   const [renaming, setRenaming] = useState<{ id: string; title: string } | null>(null);
-  const [moving, setMoving] = useState<{ task: Task; text: string; error: string } | null>(null);
+  const [moving, setMoving] = useState<{ task: Task; text: string; error: string; due?: boolean } | null>(null);
 
   /** Dời task sang ngày khác. Task chưa từng bị dời thì đổi luôn ngày dự định ban đầu. */
   const moveTo = (task: Task, day: string) =>
@@ -49,7 +49,8 @@ export function TaskSection({ tasks, editable, api, c }: Props) {
     const day = parseDay(moving.text);
     if (!day) return setMoving({ ...moving, error: "Use DD/MM or DD/MM/YYYY" });
     if (day < todayVN()) return setMoving({ ...moving, error: "Pick today or a later day" });
-    moveTo(moving.task, day);
+    if (moving.due) api.updateTask(moving.task.id, { due_date: day });
+    else moveTo(moving.task, day);
     setMoving(null);
   };
 
@@ -112,7 +113,7 @@ export function TaskSection({ tasks, editable, api, c }: Props) {
           return (
             <View key={task.id} style={{ gap: 4 }}>
               <Text style={{ color: c.subtle, fontSize: 12 }} numberOfLines={1}>
-                Move “{task.title}” to:
+                {moving.due ? "Deadline for" : "Move"} “{task.title}”{moving.due ? "" : " to"}:
               </Text>
               <TextInput
                 autoFocus
@@ -186,6 +187,14 @@ export function TaskSection({ tasks, editable, api, c }: Props) {
             {moved && (
               <Text style={[styles.badge, { color: c.subtle, backgroundColor: c.muted }]}>→ {shortDay(task.carried_to!)}</Text>
             )}
+            {task.due_date && !done && !dropped && (() => {
+              const left = daysBetween(todayVN(), task.due_date);
+              return (
+                <Text style={[styles.badge, { color: left <= 0 ? c.danger : c.primary, backgroundColor: c.muted }]}>
+                  ⏳ {left < 0 ? `-${-left}d` : left === 0 ? "today" : `${shortDay(task.due_date)} · ${left}d`}
+                </Text>
+              );
+            })()}
             {carried > 0 && (
               <Text style={[styles.badge, { color: c.warn, backgroundColor: c.warnBg }]}>
                 ↻ {shortDay(task.original_date)} · {carried}d
@@ -216,6 +225,11 @@ export function TaskSection({ tasks, editable, api, c }: Props) {
                   : null,
                 menuFor.status !== "done" && menuFor.status !== "dropped"
                   ? { label: "Move to tomorrow", on: () => moveTo(menuFor, addDays(todayVN(), 1)) }
+                  : null,
+                menuFor.status !== "done" && menuFor.status !== "dropped"
+                  ? menuFor.due_date
+                    ? { label: `Remove deadline (${shortDay(menuFor.due_date)})`, on: () => api.updateTask(menuFor.id, { due_date: null }) }
+                    : { label: "Set deadline…", on: () => setMoving({ task: menuFor, text: "", error: "", due: true }) }
                   : null,
                 menuFor.status !== "done" && menuFor.status !== "dropped"
                   ? { label: "Move to date…", on: () => setMoving({ task: menuFor, text: "", error: "" }) }
