@@ -11,6 +11,7 @@ import { EntryList } from "@/components/notebook/entry-list";
 import { ReviewForm } from "@/components/notebook/review-form";
 import { DailyTasks } from "@/components/notebook/daily-tasks";
 import { TaskSearch } from "@/components/notebook/task-search";
+import { DayExport } from "@/components/notebook/day-export";
 
 export default function HomePage() {
   return (
@@ -59,6 +60,8 @@ function Notebook() {
             {active.length > 0 && ` · ${done}/${active.length} tasks done`}
           </p>
         </div>
+
+        {day && <DayExport day={day} />}
 
         {!isToday && (
           <button

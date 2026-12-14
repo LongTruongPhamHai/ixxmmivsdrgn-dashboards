@@ -1,5 +1,6 @@
 import { Document, HeadingLevel, Packer, Paragraph, TextRun } from "docx";
 import JSZip from "jszip";
+import { todayVN } from "@notebook/shared";
 import { type Block, type Notebook, dayHeading, taskLine } from "./format";
 
 const W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
@@ -43,7 +44,7 @@ export async function buildDocx(nb: Notebook, title: string): Promise<Blob> {
   for (const d of nb.days) {
     children.push(new Paragraph({ text: dayHeading(d.date), heading: HeadingLevel.HEADING_1 }));
     children.push(section("[TODO]"));
-    for (const t of d.tasks) children.push(new Paragraph({ text: taskLine(t) }));
+    for (const t of d.tasks) children.push(new Paragraph({ text: taskLine(t, d.date < todayVN()) }));
     children.push(section("[LOG]"));
     for (const e of d.entries) children.push(new Paragraph({ children: lines(`${e.time}  ${e.text}`) }));
     children.push(section("[REVIEW]"));
@@ -62,6 +63,27 @@ export async function buildDocx(nb: Notebook, title: string): Promise<Blob> {
   const doc = new Document({
     creator: "Notebook",
     title,
+    styles: { default: { document: { run: { font: "Calibri", size: 22 } } } },
+    sections: [{ children }],
+  });
+  return Packer.toBlob(doc);
+}
+
+/** Một ngày ra .docx, cùng bố cục với file xuất cả sổ (nhập lại được). */
+export async function buildDayDocx(p: { title: string; tasks: string[]; entries: string[]; review: string }): Promise<Blob> {
+  const section = (s: string) => new Paragraph({ children: [new TextRun({ text: s, bold: true })], spacing: { before: 120 } });
+  const children: Paragraph[] = [
+    new Paragraph({ text: p.title, heading: HeadingLevel.HEADING_1 }),
+    section("[TODO]"),
+    ...p.tasks.map((t) => new Paragraph({ text: t })),
+    section("[LOG]"),
+    ...p.entries.map((e) => new Paragraph({ children: lines(e) })),
+    section("[REVIEW]"),
+    ...p.review.split(/\n{2,}/).filter((x) => x.trim()).map((x) => new Paragraph({ children: lines(x) })),
+  ];
+  const doc = new Document({
+    creator: "Ixxmmivsdrgn Dashboards",
+    title: p.title,
     styles: { default: { document: { run: { font: "Calibri", size: 22 } } } },
     sections: [{ children }],
   });

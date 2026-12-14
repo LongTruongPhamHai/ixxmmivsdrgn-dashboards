@@ -80,14 +80,15 @@ export const MARK: Record<TaskStatus, string> = { done: "✓", todo: "☐", doin
 export const MOVED_MARK = "→";
 export const PRIORITY_TAG: Partial<Record<TaskPriority, string>> = { high: "(!)", low: "(low)" };
 
-export function taskLine(t: DocTask): string {
-  const mark = t.movedTo && t.status !== "done" && t.status !== "dropped" ? MOVED_MARK : MARK[t.status];
+export function taskLine(t: DocTask, past = false): string {
+  // Ngày đã qua: chỉ "v" (đã xong) hoặc "x" (chưa làm).
+  const mark = past ? (t.status === "done" ? "v" : "x") : t.movedTo && t.status !== "done" && t.status !== "dropped" ? MOVED_MARK : MARK[t.status];
   const tags = [
     PRIORITY_TAG[t.priority],
     t.from ? `[from ${t.from}]` : "",
     t.movedTo ? `[moved to ${t.movedTo}]` : "",
   ].filter(Boolean);
-  return [`${mark} ${t.title}`, ...tags].join("   ");
+  return [`${mark} ${t.title}`, ...(past ? [] : tags)].join("   ");
 }
 
 // ── đọc ngược lại ─────────────────────────────────────────────────────
@@ -111,7 +112,7 @@ function parseTask(raw: string): DocTask | null {
   let moved = false;
   const m = /^(✓|✔|☑|☐|▶|✗|✘|→|v|X|x|!)\s*(?=\S)(.*)$/u.exec(line);
   // "v" chỉ là dấu xong khi theo sau là chữ hoa (tránh nuốt chữ "v" đầu câu)
-  if (m && !(m[1] === "v" && !/^[A-Z]/.test(m[2]))) {
+  if (m && !(m[1] === "v" && !/^[A-Z]/.test(m[2]) && !/^v\s/.test(line))) {
     line = m[2];
     if ("✓✔☑v".includes(m[1])) status = "done";
     else if (m[1] === "▶") status = "doing";

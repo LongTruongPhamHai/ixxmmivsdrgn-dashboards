@@ -6,3 +6,4 @@ export * from "./summary";
 export * from "./markdown-format";
 export * from "./version";
 export * from "./money";
+export * from "./day-text";

@@ -1,11 +1,12 @@
 import { useState, type ReactNode } from "react";
-import { ActivityIndicator, KeyboardAvoidingView, Platform, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Share, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Pressable } from "@/components/ui/pressable";
 import { useLocalSearchParams } from "expo-router";
+import * as Clipboard from "expo-clipboard";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { onlineManager, useIsMutating } from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
-import { addDays, formatDayVN, todayVN, type DateString } from "@notebook/shared";
+import { addDays, dayText, formatDayVN, todayVN, type DateString } from "@notebook/shared";
 import { useColors, type Colors } from "@/lib/theme";
 import { useDayQuery, useNotebook } from "@/lib/use-notebook";
 import { TaskSection } from "@/components/tasks";
@@ -58,6 +59,23 @@ function Notebook({ initialDate }: { initialDate?: string }) {
             </Text>
           </Pressable>
           <NavButton c={c} label="›" onPress={() => setDate(addDays(date, 1))} />
+          {day && (
+            <Pressable
+              onPress={() => {
+                const text = dayText(day);
+                Alert.alert("Export this day", formatDayVN(date), [
+                  { text: "Copy as text", onPress: () => void Clipboard.setStringAsync(text).then(() => Alert.alert("Copied")) },
+                  { text: "Share…", onPress: () => void Share.share({ message: text, title: formatDayVN(date) }) },
+                  { text: "Cancel", style: "cancel" },
+                ]);
+              }}
+              hitSlop={8}
+              accessibilityLabel="Export this day"
+              style={[styles.nav, { borderColor: c.border }]}
+            >
+              <Text style={{ color: c.text, fontSize: 16 }}>⇪</Text>
+            </Pressable>
+          )}
           <Pressable
             onPress={() => setDailyOpen((o) => !o)}
             hitSlop={8}
