@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
+import { Pressable } from "@/components/ui/pressable";
 import { router, type Href } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { formatVND, getMoneySummary } from "@notebook/shared";

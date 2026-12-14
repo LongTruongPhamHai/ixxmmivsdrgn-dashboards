@@ -178,7 +178,7 @@ export function TaskList({ date, tasks, editable, onTasksChange, onError }: Prop
                   task.status === "doing" && "border-primary ring-2 ring-primary/20",
                 )}
               >
-                {done && <Check className="h-3.5 w-3.5" />}
+                {done && <Check className="ui-pop h-3.5 w-3.5" />}
               </button>
 
               <div className="min-w-0 flex-1">

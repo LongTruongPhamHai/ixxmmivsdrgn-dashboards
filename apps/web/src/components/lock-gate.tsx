@@ -107,7 +107,7 @@ function LockScreen({ email, onUnlock }: { email: string; onUnlock: () => void }
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-muted/30 p-4">
-      <div className="w-full max-w-sm space-y-6 rounded-2xl border border-border bg-card p-8 text-center shadow-xl">
+      <div className="ui-pop w-full max-w-sm space-y-6 rounded-2xl border border-border bg-card p-8 text-center shadow-xl">
         <img src="/logo.png" alt="" className="mx-auto h-14 w-14 rounded-2xl shadow-md ring-1 ring-border" />
         <div>
           <h1 className="text-xl font-bold tracking-tight">Locked</h1>
@@ -122,9 +122,9 @@ function LockScreen({ email, onUnlock }: { email: string; onUnlock: () => void }
             autoFocus
             onClick={() => void withPasskey()}
             disabled={busy}
-            className="mx-auto flex flex-col items-center gap-2 rounded-2xl px-6 py-4 text-sm font-semibold text-primary hover:bg-primary/10 disabled:opacity-50"
+            className="group mx-auto flex flex-col items-center gap-2 rounded-2xl px-6 py-4 text-sm font-semibold text-primary hover:bg-primary/10 disabled:opacity-50"
           >
-            <Fingerprint className="h-14 w-14" strokeWidth={1.5} />
+            <Fingerprint className="h-14 w-14 transition-transform duration-300 group-hover:scale-110" strokeWidth={1.5} />
             {busy ? "Waiting…" : "Unlock"}
           </button>
         ) : (
@@ -188,7 +188,7 @@ function SetupPasskeyHint() {
   };
 
   return (
-    <div className="fixed bottom-20 left-1/2 z-40 w-[min(26rem,calc(100%-2rem))] -translate-x-1/2 rounded-2xl border border-primary/30 bg-card p-4 shadow-xl sm:bottom-6">
+    <div className="ui-fade fixed bottom-20 left-1/2 z-40 w-[min(26rem,calc(100%-2rem))] -translate-x-1/2 rounded-2xl border border-primary/30 bg-card p-4 shadow-xl sm:bottom-6">
       <div className="flex items-start gap-3">
         <Fingerprint className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
         <div className="flex-1 space-y-2 text-sm">
@@ -256,8 +256,8 @@ function PairApprovals() {
   if (!reqs.length) return null;
   const r = reqs[0];
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div className="w-full max-w-sm space-y-4 rounded-2xl border border-border bg-card p-6 text-center shadow-2xl">
+    <div className="ui-fade fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-[2px]">
+      <div className="ui-pop w-full max-w-sm space-y-4 rounded-2xl border border-border bg-card p-6 text-center shadow-2xl">
         <ShieldCheck className="mx-auto h-10 w-10 text-primary" />
         <div>
           <h2 className="text-lg font-bold">New sign-in request</h2>

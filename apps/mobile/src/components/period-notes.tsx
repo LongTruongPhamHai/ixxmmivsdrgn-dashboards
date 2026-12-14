@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Alert, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable } from "@/components/ui/pressable";
 import { useQuery } from "@tanstack/react-query";
 import {
   deletePeriodNote,

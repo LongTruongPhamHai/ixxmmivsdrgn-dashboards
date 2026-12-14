@@ -57,7 +57,7 @@ export default function LoginPage() {
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-muted/30 p-4">
-      <div className="w-full max-w-sm space-y-6 rounded-2xl border border-border bg-card p-8 shadow-xl">
+      <div className="ui-pop w-full max-w-sm space-y-6 rounded-2xl border border-border bg-card p-8 shadow-xl">
         <div className="flex flex-col items-center space-y-3 text-center">
           <img src="/logo.png" alt="" className="h-14 w-14 rounded-2xl shadow-md ring-1 ring-border" />
           <h1 className="text-xl font-bold tracking-tight">Ixxmmivsdrgn Dashboards</h1>

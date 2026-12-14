@@ -1,5 +1,7 @@
 import { useState, type ReactNode } from "react";
-import { Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Linking, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable } from "@/components/ui/pressable";
+import { FadeIn } from "@/components/ui/fade-in";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -78,10 +80,10 @@ function AppVersion({ c }: { c: Colors }) {
 
 function Card({ c, title, children }: { c: Colors; title: string; children: ReactNode }) {
   return (
-    <View style={[styles.card, { backgroundColor: c.card, borderColor: c.border }]}>
+    <FadeIn style={[styles.card, { backgroundColor: c.card, borderColor: c.border }]}>
       <Text style={[styles.cardTitle, { color: c.subtle }]}>{title}</Text>
       {children}
-    </View>
+    </FadeIn>
   );
 }
 

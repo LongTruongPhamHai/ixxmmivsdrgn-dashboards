@@ -1,4 +1,5 @@
-import { Alert, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable } from "@/components/ui/pressable";
 import { formatTimeVN, type LogEntry } from "@notebook/shared";
 import type { Colors } from "@/lib/theme";
 import { Markdown } from "./markdown";

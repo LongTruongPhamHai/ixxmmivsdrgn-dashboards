@@ -20,6 +20,7 @@ export default function TabsLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
+        animation: "shift", // chuyển tab: trượt + mờ dần
         tabBarActiveTintColor: c.primary,
         tabBarInactiveTintColor: c.subtle,
         tabBarStyle: { backgroundColor: c.card, borderTopColor: c.border },

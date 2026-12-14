@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { AppState, Modal, Pressable, StyleSheet, Text, TextInput, View, Image } from "react-native";
+import { AppState, Modal, StyleSheet, Text, TextInput, View, Image } from "react-native";
+import { Pressable } from "@/components/ui/pressable";
 import { SafeAreaView } from "react-native-safe-area-context";
 import * as LocalAuthentication from "expo-local-authentication";
 import {

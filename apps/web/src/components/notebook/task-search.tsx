@@ -67,7 +67,7 @@ export function TaskSearch({ onPick }: { onPick: (date: DateString) => void }) {
       </label>
 
       {showPanel && (
-        <div className="absolute right-0 z-30 mt-1 max-h-96 w-full overflow-y-auto rounded-xl border border-border bg-card p-1 shadow-lg sm:w-[28rem]">
+        <div className="ui-pop absolute right-0 z-30 mt-1 max-h-96 w-full overflow-y-auto rounded-xl border border-border bg-card p-1 shadow-lg sm:w-[28rem]">
           {error && <p className="p-3 text-sm text-destructive">{error}</p>}
           {results?.length === 0 && <p className="p-3 text-sm text-muted-foreground">No tasks found.</p>}
           {results?.map((t) => {

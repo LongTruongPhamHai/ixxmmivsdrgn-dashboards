@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable } from "@/components/ui/pressable";
 import type { DailyLog } from "@notebook/shared";
 import type { Colors } from "@/lib/theme";
 import type { useNotebook } from "@/lib/use-notebook";

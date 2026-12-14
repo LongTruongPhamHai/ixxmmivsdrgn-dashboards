@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text } from "react-native";
+import { ScrollView, StyleSheet, Text } from "react-native";
+import { Pressable } from "@/components/ui/pressable";
 import { applyMdFormat, type MdFormat } from "@notebook/shared";
 import type { Colors } from "@/lib/theme";
 

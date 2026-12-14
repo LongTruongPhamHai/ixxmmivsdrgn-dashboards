@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
-import { Modal, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Modal, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable } from "@/components/ui/pressable";
+import { PopIn } from "@/components/ui/fade-in";
 import { addDays, daysBetween, orderTasks, suggestTaskTitles, todayVN, type Task, type TaskPriority } from "@notebook/shared";
 import type { Colors } from "@/lib/theme";
 import { inlineMarkdown } from "./markdown";
@@ -165,7 +167,7 @@ export function TaskSection({ tasks, editable, api, c }: Props) {
                 done && { backgroundColor: c.primary },
               ]}
             >
-              {done && <Text style={{ color: c.onPrimary, fontWeight: "700" }}>✓</Text>}
+              {done && <PopIn><Text style={{ color: c.onPrimary, fontWeight: "700" }}>✓</Text></PopIn>}
             </Pressable>
 
             <Text
