@@ -13,7 +13,14 @@ import {
   monthLabel,
   monthRange,
   moneyStats,
+  typeStats,
+  TX_TYPES,
+  type TxType,
   parseVND,
+  parseForeign,
+  rateToVND,
+  formatMoney,
+  CURRENCIES,
   saveMoneyCategory,
   saveTransaction,
   setBudget,
@@ -89,6 +96,7 @@ function ExpensesView() {
     loadTxs();
   };
 
+  const ts = useMemo(() => typeStats(txs ?? []), [txs]);
   const budgetLeft = stats.totalBudget !== null ? stats.totalBudget - stats.expense : null;
 
   return (
@@ -109,7 +117,7 @@ function ExpensesView() {
           onClick={() => setShowSettings(!showSettings)}
           className="flex items-center gap-1 rounded-lg border border-border px-2.5 py-1.5 text-xs font-semibold hover:bg-muted"
         >
-          <Settings2 className="h-3.5 w-3.5" /> Categories, budgets & paydays
+          <Settings2 className="h-3.5 w-3.5" /> Categories & paydays
         </button>
       </header>
 
@@ -121,16 +129,10 @@ function ExpensesView() {
 
       {showSettings && <Settings cats={cats} budgets={budgets} onChange={loadMeta} onError={fail} />}
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Stat label="Income" value={formatVND(stats.income)} tone="text-emerald-600 dark:text-emerald-400" />
-        <Stat label="Spent" value={formatVND(stats.expense)} tone="text-rose-600 dark:text-rose-400" />
-        <Stat label="Balance" value={formatVND(stats.balance)} tone={stats.balance < 0 ? "text-rose-600 dark:text-rose-400" : ""} />
-        <Stat
-          label="Budget left"
-          value={budgetLeft === null ? "—" : formatVND(budgetLeft)}
-          tone={budgetLeft !== null && budgetLeft < 0 ? "text-rose-600 dark:text-rose-400" : ""}
-          sub={stats.totalBudget ? `of ${formatVND(stats.totalBudget)}` : "Set in Categories & budgets"}
-        />
+      <div className="grid grid-cols-3 gap-3">
+        <Stat label="Income" value={formatVND(ts.income)} tone="text-emerald-600 dark:text-emerald-400" />
+        <Stat label="Spent" value={formatVND(ts.expense)} tone="text-rose-600 dark:text-rose-400" />
+        <Stat label="Left" value={formatVND(ts.balance)} tone={ts.balance < 0 ? "text-rose-600 dark:text-rose-400" : ""} />
       </div>
 
       <TxForm
@@ -146,42 +148,36 @@ function ExpensesView() {
         onError={fail}
       />
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_1.4fr]">
-        <section className="space-y-3 rounded-2xl border border-border bg-card p-4 sm:p-5">
-          <h2 className="text-sm font-bold uppercase tracking-wider text-muted-foreground">By category</h2>
-          {stats.byCategory.length === 0 && <p className="text-sm text-muted-foreground">No spending this month.</p>}
-          {stats.byCategory.map(({ category, total, budget }) => {
-            const max = budget ?? stats.byCategory[0].total;
-            const pct = max ? Math.min(100, (total / max) * 100) : 0;
-            const over = budget !== null && total > budget;
-            return (
-              <div key={category?.id ?? "none"} className="space-y-1">
-                <div className="flex items-center gap-2 text-sm">
-                  <span>{category?.icon ?? "•"}</span>
-                  <span className="flex-1 truncate">{category?.name ?? "Uncategorized"}</span>
-                  <span className={cn("font-semibold tabular-nums", over && "text-rose-600 dark:text-rose-400")}>{formatVND(total)}</span>
-                  {budget !== null && <span className="text-xs text-muted-foreground">/ {formatVND(budget)}</span>}
-                </div>
-                <div className="h-1.5 overflow-hidden rounded-full bg-muted">
-                  <div className={cn("h-full rounded-full", over ? "bg-rose-500" : "bg-primary")} style={{ width: `${pct}%` }} />
-                </div>
-              </div>
-            );
-          })}
-          {stats.incomeByCategory.length > 0 && (
-            <>
-              <h3 className="pt-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">Income</h3>
-              {stats.incomeByCategory.map(({ category, total }) => (
-                <div key={category?.id ?? "none"} className="flex items-center gap-2 text-sm">
-                  <span>{category?.icon ?? "•"}</span>
-                  <span className="flex-1 truncate">{category?.name ?? "Uncategorized"}</span>
-                  <span className="font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">{formatVND(total)}</span>
-                </div>
-              ))}
-            </>
-          )}
-        </section>
+      <section className="overflow-x-auto rounded-2xl border border-border bg-card p-4 sm:p-5">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="text-left text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              <th className="pb-2">{monthLabel(month)}</th>
+              <th className="pb-2 text-right">Income</th>
+              <th className="pb-2 text-right">Spent</th>
+            </tr>
+          </thead>
+          <tbody>
+            {ts.rows.map((r) => (
+              <tr key={r.id} className="border-t border-border">
+                <td className="py-2">
+                  <span className="font-semibold">{r.label}</span>
+                  <span className="ml-2 hidden text-xs text-muted-foreground sm:inline">{r.hint}</span>
+                </td>
+                <td className="py-2 text-right tabular-nums text-emerald-600 dark:text-emerald-400">{r.income ? formatVND(r.income) : "—"}</td>
+                <td className="py-2 text-right tabular-nums text-rose-600 dark:text-rose-400">{r.expense ? formatVND(r.expense) : "—"}</td>
+              </tr>
+            ))}
+            <tr className="border-t-2 border-border font-bold">
+              <td className="py-2">Total</td>
+              <td className="py-2 text-right tabular-nums">{formatVND(ts.income)}</td>
+              <td className="py-2 text-right tabular-nums">{formatVND(ts.expense)}</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
 
+      <div className="grid gap-6">
         <section className="space-y-4 rounded-2xl border border-border bg-card p-4 sm:p-5">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="flex-1 text-sm font-bold uppercase tracking-wider text-muted-foreground">Transactions</h2>
@@ -208,8 +204,23 @@ function ExpensesView() {
                       <SelectBox sel={sel} id={t.id} />
                       <span>{c?.icon ?? "•"}</span>
                       <span className="min-w-0 flex-1 truncate">
+                        {t.type && t.type !== "daily" && (
+                          <span
+                            className={cn(
+                              "mr-2 rounded px-1.5 py-0.5 text-[10px] font-bold uppercase",
+                              t.type === "fixed" ? "bg-sky-500/10 text-sky-600 dark:text-sky-400" : "bg-amber-500/10 text-amber-600 dark:text-amber-400",
+                            )}
+                          >
+                            {t.type === "fixed" ? "Fixed" : "Unexpected"}
+                          </span>
+                        )}
                         {t.note || c?.name || "—"}
                         {t.note && c && <span className="ml-2 text-xs text-muted-foreground">{c.name}</span>}
+                        {t.currency && t.currency !== "VND" && t.foreign_amount != null && (
+                          <span className="ml-2 rounded bg-muted px-1.5 py-0.5 text-[11px] font-semibold text-muted-foreground">
+                            {formatMoney(Number(t.foreign_amount), t.currency)}
+                          </span>
+                        )}
                       </span>
                       <span
                         className={cn(
@@ -264,21 +275,49 @@ function TxForm({
   onError: (e: unknown) => void;
 }) {
   const [kind, setKind] = useState<MoneyKind>(editing?.kind ?? "expense");
-  const [amount, setAmount] = useState(editing ? String(editing.amount) : "");
+  const [type, setType] = useState<TxType>(editing?.type ?? "daily");
+  const [currency, setCurrency] = useState<string>(
+    () => editing?.currency ?? (typeof localStorage !== "undefined" ? localStorage.getItem("tx-currency") : null) ?? "VND",
+  );
+  const [amount, setAmount] = useState(editing ? String(editing.currency && editing.currency !== "VND" ? editing.foreign_amount : editing.amount) : "");
+  const [rate, setRate] = useState<number | null>(1);
+  const [rateErr, setRateErr] = useState("");
+  useEffect(() => {
+    localStorage.setItem("tx-currency", currency);
+    if (currency === "VND") return setRate(1);
+    setRate(null);
+    setRateErr("");
+    rateToVND(currency).then(setRate, (e: Error) => setRateErr(e.message));
+  }, [currency]);
   const [categoryId, setCategoryId] = useState(editing?.category_id ?? "");
   const [day, setDay] = useState(editing?.spent_on ?? defaultDay);
   const [note, setNote] = useState(editing?.note ?? "");
   const [busy, setBusy] = useState(false);
 
   const options = cats.filter((c) => c.kind === kind && (!c.deleted_at || c.id === categoryId));
-  const parsed = parseVND(amount);
+  const foreign = currency === "VND" ? null : parseForeign(amount);
+  const parsed = currency === "VND" ? parseVND(amount) : foreign && rate ? Math.round(foreign * rate) : null;
   const cat = options.find((c) => c.id === categoryId) ? categoryId : (options[0]?.id ?? "");
 
   const submit = async () => {
     if (!parsed) return;
     setBusy(true);
     try {
-      await saveTransaction(supabase, { kind, amount: parsed, category_id: cat || null, spent_on: day, note: note.trim() }, editing?.id);
+      await saveTransaction(
+        supabase,
+        {
+          kind,
+          amount: parsed,
+          category_id: cat || null,
+          spent_on: day,
+          note: note.trim(),
+          type,
+          currency,
+          foreign_amount: currency === "VND" ? null : foreign,
+          rate: currency === "VND" ? null : rate,
+        },
+        editing?.id,
+      );
       setAmount("");
       setNote("");
       onDone();
@@ -311,17 +350,47 @@ function TxForm({
           </button>
         ))}
       </div>
+      <div className="flex rounded-lg border border-border p-0.5">
+        {TX_TYPES.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            title={t.hint}
+            onClick={() => setType(t.id)}
+            className={cn("rounded-md px-3 py-1 text-xs font-semibold", type === t.id ? "bg-primary text-primary-foreground" : "text-muted-foreground")}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+      <select
+        value={currency}
+        onChange={(e) => setCurrency(e.target.value)}
+        aria-label="Currency"
+        className="rounded-lg border border-border bg-background px-2 py-1.5 text-sm"
+      >
+        {CURRENCIES.map((c) => (
+          <option key={c.code} value={c.code}>
+            {c.code}
+          </option>
+        ))}
+      </select>
       <div className="relative">
         <input
           autoFocus={!!editing}
           value={amount}
           onChange={(e) => setAmount(e.target.value)}
-          placeholder="Amount (e.g. 45k, 1.2tr)"
+          placeholder={currency === "VND" ? "Amount (e.g. 45k, 1.2tr)" : `Amount in ${currency}`}
           inputMode="decimal"
           className="w-44 rounded-lg border border-border bg-background px-3 py-1.5 text-sm"
         />
-        {parsed && amount.trim() !== String(parsed) && (
-          <span className="absolute -bottom-4 left-1 text-[10px] text-muted-foreground">{formatVND(parsed)}</span>
+        {currency !== "VND" ? (
+          <span className={cn("absolute -bottom-4 left-1 whitespace-nowrap text-[10px]", rateErr ? "text-rose-500" : "text-muted-foreground")}>
+            {rateErr || (rate ? `${parsed ? `≈ ${formatVND(parsed)} · ` : ""}1 ${currency} = ${formatVND(rate)}` : "Getting rate…")}
+          </span>
+        ) : (
+          parsed &&
+          amount.trim() !== String(parsed) && <span className="absolute -bottom-4 left-1 text-[10px] text-muted-foreground">{formatVND(parsed)}</span>
         )}
       </div>
       <select value={cat} onChange={(e) => setCategoryId(e.target.value)} className="rounded-lg border border-border bg-background px-2 py-1.5 text-sm">

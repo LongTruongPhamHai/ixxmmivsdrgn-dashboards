@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Alert, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Pressable } from "@/components/ui/pressable";
 import { IncomeReminder } from "@/components/income-reminder";
@@ -17,7 +17,14 @@ import {
   monthLabel,
   monthRange,
   moneyStats,
+  typeStats,
+  TX_TYPES,
+  type TxType,
   parseVND,
+  parseForeign,
+  rateToVND,
+  formatMoney,
+  CURRENCIES,
   saveMoneyCategory,
   saveTransaction,
   setBudget,
@@ -67,6 +74,7 @@ export default function ExpensesScreen() {
     for (const t of txs) m.set(t.spent_on, [...(m.get(t.spent_on) ?? []), t]);
     return [...m];
   }, [txs]);
+  const ts = useMemo(() => typeStats(txs), [txs]);
   const budgetLeft = stats.totalBudget !== null ? stats.totalBudget - stats.expense : null;
   const err = meta.error ?? txq.error;
 
@@ -103,16 +111,9 @@ export default function ExpensesScreen() {
         {!!err && <Text style={{ color: c.danger }}>{(err as Error).message}</Text>}
 
         <View style={styles.grid}>
-          <Stat c={c} label="Income" value={formatVND(stats.income)} color={GREEN} />
-          <Stat c={c} label="Spent" value={formatVND(stats.expense)} color={RED} />
-          <Stat c={c} label="Balance" value={formatVND(stats.balance)} color={stats.balance < 0 ? RED : c.text} />
-          <Stat
-            c={c}
-            label="Budget left"
-            value={budgetLeft === null ? "—" : formatVND(budgetLeft)}
-            color={budgetLeft !== null && budgetLeft < 0 ? RED : c.text}
-            sub={stats.totalBudget ? `of ${formatVND(stats.totalBudget)}` : "No budget set"}
-          />
+          <Stat c={c} label="Income" value={formatVND(ts.income)} color={GREEN} />
+          <Stat c={c} label="Spent" value={formatVND(ts.expense)} color={RED} />
+          <Stat c={c} label="Left" value={formatVND(ts.balance)} color={ts.balance < 0 ? RED : c.text} />
         </View>
 
         <TxForm
@@ -129,35 +130,23 @@ export default function ExpensesScreen() {
         />
 
         <View style={[styles.card, { backgroundColor: c.card, borderColor: c.border }]}>
-          <Text style={[styles.cardTitle, { color: c.subtle }]}>By category</Text>
-          {stats.byCategory.length === 0 && <Text style={{ color: c.subtle }}>No spending this month.</Text>}
-          {stats.byCategory.map(({ category, total, budget }) => {
-            const max = budget ?? stats.byCategory[0].total;
-            const pct = max ? Math.min(100, (total / max) * 100) : 0;
-            const over = budget !== null && total > budget;
-            return (
-              <View key={category?.id ?? "none"} style={{ gap: 4 }}>
-                <View style={styles.row}>
-                  <Text style={{ color: c.text, flex: 1 }} numberOfLines={1}>
-                    {category?.icon ?? "•"} {category?.name ?? "Uncategorized"}
-                  </Text>
-                  <Text style={{ color: over ? RED : c.text, fontWeight: "700" }}>{formatVND(total)}</Text>
-                  {budget !== null && <Text style={{ color: c.subtle, fontSize: 11 }}>/ {formatVND(budget)}</Text>}
-                </View>
-                <View style={[styles.bar, { backgroundColor: c.muted }]}>
-                  <View style={{ width: `${pct}%`, height: "100%", borderRadius: 3, backgroundColor: over ? RED : c.primary }} />
-                </View>
-              </View>
-            );
-          })}
-          {stats.incomeByCategory.map(({ category, total }) => (
-            <View key={`in-${category?.id ?? "none"}`} style={styles.row}>
-              <Text style={{ color: c.text, flex: 1 }} numberOfLines={1}>
-                {category?.icon ?? "•"} {category?.name ?? "Uncategorized"}
-              </Text>
-              <Text style={{ color: GREEN, fontWeight: "700" }}>+{formatVND(total)}</Text>
+          <View style={styles.row}>
+            <Text style={[styles.cardTitle, { color: c.subtle, flex: 1 }]}>{monthLabel(month)}</Text>
+            <Text style={[styles.cardTitle, { color: c.subtle, width: 100, textAlign: "right" }]}>Income</Text>
+            <Text style={[styles.cardTitle, { color: c.subtle, width: 100, textAlign: "right" }]}>Spent</Text>
+          </View>
+          {ts.rows.map((r) => (
+            <View key={r.id} style={[styles.row, { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border, paddingTop: 8 }]}>
+              <Text style={{ color: c.text, fontWeight: "700", flex: 1 }}>{r.label}</Text>
+              <Text style={{ color: GREEN, width: 100, textAlign: "right" }}>{r.income ? formatVND(r.income) : "—"}</Text>
+              <Text style={{ color: RED, width: 100, textAlign: "right" }}>{r.expense ? formatVND(r.expense) : "—"}</Text>
             </View>
           ))}
+          <View style={[styles.row, { borderTopWidth: 2, borderTopColor: c.border, paddingTop: 8 }]}>
+            <Text style={{ color: c.text, fontWeight: "800", flex: 1 }}>Total</Text>
+            <Text style={{ color: c.text, fontWeight: "800", width: 100, textAlign: "right" }}>{formatVND(ts.income)}</Text>
+            <Text style={{ color: c.text, fontWeight: "800", width: 100, textAlign: "right" }}>{formatVND(ts.expense)}</Text>
+          </View>
         </View>
 
         <View style={[styles.card, { backgroundColor: c.card, borderColor: c.border }]}>
@@ -193,8 +182,13 @@ export default function ExpensesScreen() {
                       <SelectBox c={c} sel={sel} id={t.id} />
                       <Text>{cat?.icon ?? "•"}</Text>
                       <Text style={{ color: c.text, flex: 1 }} numberOfLines={1}>
+                        {t.type === "fixed" ? <Text style={{ color: "#0284c7", fontSize: 11, fontWeight: "800" }}>FIXED  </Text> : null}
+                        {t.type === "unexpected" ? <Text style={{ color: c.warn, fontSize: 11, fontWeight: "800" }}>UNEXPECTED  </Text> : null}
                         {t.note || cat?.name || "—"}
                         {!!t.note && !!cat && <Text style={{ color: c.subtle, fontSize: 11 }}>  {cat.name}</Text>}
+                        {!!t.currency && t.currency !== "VND" && t.foreign_amount != null && (
+                          <Text style={{ color: c.subtle, fontSize: 11 }}>  {formatMoney(Number(t.foreign_amount), t.currency)}</Text>
+                        )}
                       </Text>
                       <Text style={{ color: t.kind === "income" ? GREEN : c.text, fontWeight: "700" }}>
                         {t.kind === "income" ? "+" : "−"}
@@ -210,7 +204,7 @@ export default function ExpensesScreen() {
         </View>
 
         <Pressable onPress={() => setShowSettings(!showSettings)} style={[styles.small, { borderColor: c.border, alignSelf: "flex-start" }]}>
-          <Text style={{ color: c.text, fontWeight: "600" }}>{showSettings ? "Hide" : "⚙ Categories & budgets"}</Text>
+          <Text style={{ color: c.text, fontWeight: "600" }}>{showSettings ? "Hide" : "⚙ Categories & paydays"}</Text>
         </Pressable>
         {showSettings && <Settings c={c} cats={cats} budgets={budgets} />}
       </ScrollView>
@@ -244,7 +238,18 @@ function TxForm({
   onCancel: () => void;
 }) {
   const [kind, setKind] = useState<MoneyKind>(editing?.kind ?? "expense");
-  const [amount, setAmount] = useState(editing ? String(editing.amount) : "");
+  const [type, setType] = useState<TxType>(editing?.type ?? "daily");
+  const [currency, setCurrency] = useState<string>(() => editing?.currency ?? globalThis.localStorage?.getItem("tx-currency") ?? "VND");
+  const [amount, setAmount] = useState(editing ? String(editing.currency && editing.currency !== "VND" ? editing.foreign_amount : editing.amount) : "");
+  const [rate, setRate] = useState<number | null>(1);
+  const [rateErr, setRateErr] = useState("");
+  useEffect(() => {
+    globalThis.localStorage?.setItem("tx-currency", currency);
+    if (currency === "VND") return setRate(1);
+    setRate(null);
+    setRateErr("");
+    rateToVND(currency).then(setRate, (e: Error) => setRateErr(e.message));
+  }, [currency]);
   const [categoryId, setCategoryId] = useState(editing?.category_id ?? "");
   const [day, setDay] = useState(editing?.spent_on ?? defaultDay);
   const [note, setNote] = useState(editing?.note ?? "");
@@ -252,14 +257,29 @@ function TxForm({
 
   const options = cats.filter((x) => x.kind === kind && (!x.deleted_at || x.id === categoryId));
   const cat = options.find((x) => x.id === categoryId) ? categoryId : (options[0]?.id ?? "");
-  const parsed = parseVND(amount);
+  const foreign = currency === "VND" ? null : parseForeign(amount);
+  const parsed = currency === "VND" ? parseVND(amount) : foreign && rate ? Math.round(foreign * rate) : null;
   const dayOk = /^\d{4}-\d{2}-\d{2}$/.test(day);
 
   const submit = async () => {
     if (!parsed || !dayOk || busy) return;
     setBusy(true);
     try {
-      await saveTransaction(supabase, { kind, amount: parsed, category_id: cat || null, spent_on: day, note: note.trim() }, editing?.id);
+      await saveTransaction(
+        supabase,
+        {
+          kind,
+          amount: parsed,
+          category_id: cat || null,
+          spent_on: day,
+          note: note.trim(),
+          type,
+          currency,
+          foreign_amount: currency === "VND" ? null : foreign,
+          rate: currency === "VND" ? null : rate,
+        },
+        editing?.id,
+      );
       setAmount("");
       setNote("");
       onDone();
@@ -289,15 +309,43 @@ function TxForm({
           </Pressable>
         )}
       </View>
+      <View style={[styles.row, { gap: 6 }]}>
+        {TX_TYPES.map((t) => (
+          <Pressable
+            key={t.id}
+            onPress={() => setType(t.id)}
+            style={[styles.small, { flex: 1, alignItems: "center", borderColor: type === t.id ? c.primary : c.border, backgroundColor: type === t.id ? c.primary : "transparent" }]}
+          >
+            <Text style={{ color: type === t.id ? c.onPrimary : c.subtle, fontWeight: "700" }}>{t.label}</Text>
+          </Pressable>
+        ))}
+      </View>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }} keyboardShouldPersistTaps="handled">
+        {CURRENCIES.map((x) => (
+          <Pressable
+            key={x.code}
+            onPress={() => setCurrency(x.code)}
+            style={[styles.chip, { borderColor: currency === x.code ? c.primary : c.border, backgroundColor: currency === x.code ? c.muted : "transparent" }]}
+          >
+            <Text style={{ color: currency === x.code ? c.primary : c.text, fontSize: 12, fontWeight: "700" }}>{x.code}</Text>
+          </Pressable>
+        ))}
+      </ScrollView>
       <TextInput
         value={amount}
         onChangeText={setAmount}
-        placeholder="Amount (e.g. 45k, 1.2tr)"
+        placeholder={currency === "VND" ? "Amount (e.g. 45k, 1.2tr)" : `Amount in ${currency}`}
         placeholderTextColor={c.subtle}
         keyboardType="decimal-pad"
         style={[input, { fontSize: 18, fontWeight: "700" }]}
       />
-      {!!parsed && amount.trim() !== String(parsed) && <Text style={{ color: c.subtle, fontSize: 12 }}>{formatVND(parsed)}</Text>}
+      {currency !== "VND" ? (
+        <Text style={{ color: rateErr ? c.danger : c.subtle, fontSize: 12 }}>
+          {rateErr || (rate ? `${parsed ? `≈ ${formatVND(parsed)} · ` : ""}1 ${currency} = ${formatVND(rate)}` : "Getting rate…")}
+        </Text>
+      ) : (
+        !!parsed && amount.trim() !== String(parsed) && <Text style={{ color: c.subtle, fontSize: 12 }}>{formatVND(parsed)}</Text>
+      )}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }} keyboardShouldPersistTaps="handled">
         {options.map((x) => (
           <Pressable

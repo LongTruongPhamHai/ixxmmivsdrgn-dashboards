@@ -8,3 +8,4 @@ export * from "./version";
 export * from "./money";
 export * from "./day-text";
 export * from "./goals";
+export * from "./currency";

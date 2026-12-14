@@ -16,13 +16,26 @@ export interface MoneyCategory {
   deleted_at: string | null;
 }
 
+/** Loại khoản: cố định hằng tháng (lương, tiền nhà…), hằng ngày, đột xuất. */
+export type TxType = "fixed" | "daily" | "unexpected";
+export const TX_TYPES: { id: TxType; label: string; hint: string }[] = [
+  { id: "fixed", label: "Fixed", hint: "Every month: salary, rent, bills" },
+  { id: "daily", label: "Daily", hint: "Food, transport, small things" },
+  { id: "unexpected", label: "Unexpected", hint: "One-off, not planned" },
+];
+
 export interface Transaction {
   id: string;
   kind: MoneyKind;
+  type?: TxType;
   amount: number;
   category_id: string | null;
   spent_on: DateString;
   note: string;
+  /** Tiền gốc khi ghi bằng ngoại tệ (amount luôn là VND đã quy đổi). */
+  currency?: string;
+  foreign_amount?: number | null;
+  rate?: number | null;
   created_at: string;
 }
 
@@ -33,7 +46,8 @@ export interface Budget {
   amount: number;
 }
 
-export type TransactionInput = Pick<Transaction, "kind" | "amount" | "category_id" | "spent_on" | "note">;
+export type TransactionInput = Pick<Transaction, "kind" | "amount" | "category_id" | "spent_on" | "note"> &
+  Partial<Pick<Transaction, "currency" | "foreign_amount" | "rate" | "type">>;
 
 function unwrap<T>({ data, error }: { data: T | null; error: { message: string } | null }): T {
   if (error) throw new Error(error.message);
@@ -202,4 +216,16 @@ export async function getDueIncome(sb: SupabaseClient): Promise<(MoneyCategory &
   ) as { category_id: string | null }[];
   const seen = new Set(got.map((t) => t.category_id));
   return due.filter((c) => !seen.has(c.id));
+}
+
+/** Tổng thu, chi theo từng loại (cố định / hằng ngày / đột xuất) trong danh sách. */
+export function typeStats(txs: Transaction[]) {
+  const rows = TX_TYPES.map((t) => {
+    const list = txs.filter((x) => (x.type ?? "daily") === t.id);
+    const sum = (k: MoneyKind) => list.filter((x) => x.kind === k).reduce((s, x) => s + x.amount, 0);
+    return { ...t, income: sum("income"), expense: sum("expense"), count: list.length };
+  });
+  const income = rows.reduce((s, r) => s + r.income, 0);
+  const expense = rows.reduce((s, r) => s + r.expense, 0);
+  return { rows, income, expense, balance: income - expense };
 }
