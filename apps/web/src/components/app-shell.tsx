@@ -3,12 +3,13 @@
 import { useEffect, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { BarChart3, NotebookPen, UserRound, Wallet } from "lucide-react";
+import { BarChart3, NotebookPen, Target, UserRound, Wallet } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 
 const LINKS = [
   { href: "/", label: "Today", icon: NotebookPen },
   { href: "/expenses", label: "Expenses", icon: Wallet },
+  { href: "/goals", label: "Goals", icon: Target },
   { href: "/summary", label: "Summary", icon: BarChart3 },
   { href: "/profile", label: "Profile", icon: UserRound },
 ];
@@ -45,7 +46,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {children}
 
       {/* Điện thoại: menu dưới đáy, dễ bấm bằng ngón cái */}
-      <nav className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-4 border-t border-border bg-background/95 backdrop-blur sm:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-border bg-background/95 backdrop-blur sm:hidden">
         {LINKS.map(({ href, label, icon: Icon }) => (
           <Link
             key={href}
