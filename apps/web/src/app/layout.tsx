@@ -1,15 +1,28 @@
 import type { Metadata } from "next";
-import type { ReactNode } from "react";
-import { IBM_Plex_Mono, IBM_Plex_Sans, Playfair_Display } from "next/font/google";
+import type { CSSProperties, ReactNode } from "react";
+import "@fontsource/ibm-plex-sans/400.css";
+import "@fontsource/ibm-plex-sans/500.css";
+import "@fontsource/ibm-plex-sans/600.css";
+import "@fontsource/ibm-plex-sans/700.css";
+import "@fontsource/playfair-display/700.css";
+import "@fontsource/playfair-display/900.css";
+import "@fontsource/playfair-display/700-italic.css";
+import "@fontsource/playfair-display/900-italic.css";
+import "@fontsource/ibm-plex-mono/400.css";
+import "@fontsource/ibm-plex-mono/500.css";
+import "@fontsource/ibm-plex-mono/600.css";
 import { AuthProvider } from "@/lib/auth-context";
 import { LockGate } from "@/components/lock-gate";
 import { ThemeProvider } from "@/components/theme-provider";
 import "./globals.css";
 
 // Kiểu báo in: tiêu đề serif đậm, chữ thân grotesk, số đơn cách.
-const sans = IBM_Plex_Sans({ subsets: ["latin", "vietnamese"], weight: ["400", "500", "600", "700"], variable: "--font-sans" });
-const serif = Playfair_Display({ subsets: ["latin", "vietnamese"], weight: ["700", "900"], style: ["normal", "italic"], variable: "--font-serif" });
-const mono = IBM_Plex_Mono({ subsets: ["latin", "vietnamese"], weight: ["400", "500", "600"], variable: "--font-plex-mono" });
+// Font tự host (@fontsource) để build không phụ thuộc Google Fonts.
+const fontVars = {
+  "--font-sans": '"IBM Plex Sans", system-ui, sans-serif',
+  "--font-serif": '"Playfair Display", Georgia, serif',
+  "--font-plex-mono": '"IBM Plex Mono", ui-monospace, monospace',
+} as CSSProperties;
 
 export const metadata: Metadata = {
   title: "Ixxmmivsdrgn Dashboards",
@@ -40,7 +53,7 @@ const themeScript = `
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={`${sans.variable} ${serif.variable} ${mono.variable}`} suppressHydrationWarning>
+    <html lang="en" style={fontVars} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
