@@ -7,12 +7,13 @@ if (typeof window !== "undefined" && localStorage.getItem("date-format") === "ym
 import { useEffect, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { BarChart3, NotebookPen, Target, UserRound, Wallet } from "lucide-react";
+import { BarChart3, LineChart, NotebookPen, Target, UserRound, Wallet } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 
 const LINKS = [
   { href: "/", label: "Today", icon: NotebookPen },
   { href: "/expenses", label: "Expenses", icon: Wallet },
+  { href: "/invest", label: "Invest", icon: LineChart },
   { href: "/goals", label: "Goals", icon: Target },
   { href: "/summary", label: "Summary", icon: BarChart3 },
   { href: "/profile", label: "Profile", icon: UserRound },
