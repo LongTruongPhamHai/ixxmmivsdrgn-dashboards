@@ -17,6 +17,8 @@ import { useAuth } from "@/lib/auth";
 import { queryClient } from "@/lib/query";
 import { supabase } from "@/lib/supabase";
 import { setDateFormatPref, setThemePref, useColors, useDateFormatPref, useThemePref, type Colors, type ThemePref } from "@/lib/theme";
+import { ChevronDown, ChevronRight } from "lucide-react-native";
+import { Icon } from "@/components/ui/icon";
 
 export default function ProfileScreen({ embedded }: { embedded?: boolean }) {
   const c = useColors();
@@ -104,7 +106,7 @@ function Card({ c, title, children }: { c: Colors; title: string; children: Reac
     <FadeIn style={[styles.card, { backgroundColor: c.card, borderColor: c.border }]}>
       <Pressable onPress={() => setOpen((o) => !o)} style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
         <Text style={[styles.cardTitle, { color: open ? c.text : c.subtle }]}>{title}</Text>
-        <Text style={{ color: c.subtle, fontSize: 14 }}>{open ? "▾" : "▸"}</Text>
+        <Icon as={open ? ChevronDown : ChevronRight} color={c.subtle} />
       </Pressable>
       {open && children}
     </FadeIn>

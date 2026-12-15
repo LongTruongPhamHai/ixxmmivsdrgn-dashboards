@@ -3,6 +3,8 @@ import { KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, Vi
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Pressable } from "@/components/ui/pressable";
 import type { Colors } from "@/lib/theme";
+import { Plus, X } from "lucide-react-native";
+import { Icon } from "@/components/ui/icon";
 
 /** Serif display font (Android ships "serif" = Noto Serif). */
 export const SERIF = Platform.select({ android: "serif", ios: "Georgia", default: undefined });
@@ -122,7 +124,7 @@ export function Row({
 export function Fab({ c, onPress, label = "Add" }: { c: Colors; onPress: () => void; label?: string }) {
   return (
     <Pressable accessibilityLabel={label} onPress={onPress} style={({ pressed }) => [ui.fab, { backgroundColor: c.primary, opacity: pressed ? 0.85 : 1 }]}>
-      <Text style={{ color: c.onPrimary, fontSize: 30, lineHeight: 32, fontWeight: "300" }}>+</Text>
+      <Icon as={Plus} color={c.onPrimary} size={26} strokeWidth={2} />
     </Pressable>
   );
 }
@@ -147,7 +149,7 @@ export function Sheet({
   const insets = useSafeAreaInsets();
   return (
     <Modal visible={open} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <Pressable style={ui.backdrop} onPress={onClose} accessibilityLabel="Close" />
         <View style={[ui.sheet, { backgroundColor: c.bg, borderTopColor: c.text, paddingBottom: insets.bottom + 16 }]}>
           <View style={[ui.handle, { backgroundColor: c.border }]} />
@@ -159,7 +161,7 @@ export function Sheet({
               </Pressable>
             )}
             <Pressable hitSlop={10} onPress={onClose} accessibilityLabel="Close">
-              <Text style={{ color: c.subtle, fontSize: 18 }}>✕</Text>
+              <Icon as={X} color={c.subtle} size={20} />
             </Pressable>
           </View>
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 12, paddingBottom: 8 }}>

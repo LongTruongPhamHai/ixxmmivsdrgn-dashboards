@@ -48,6 +48,8 @@ import { queryClient } from "@/lib/query";
 import { supabase } from "@/lib/supabase";
 import { useColors, type Colors } from "@/lib/theme";
 import { Fab, Sheet } from "@/components/ui/layout";
+import { ChevronLeft, ChevronRight, Settings2, SquareCheck, Square, X } from "lucide-react-native";
+import { Icon, IconLabel } from "@/components/ui/icon";
 
 const GREEN = "#059669";
 const RED = "#e11d48";
@@ -106,14 +108,14 @@ export default function ExpensesScreen({ embedded }: { embedded?: boolean }) {
 
   return (
     <SafeAreaView edges={embedded ? [] : ["top"]} style={{ flex: 1, backgroundColor: c.bg }}>
-      <View style={[styles.header, { borderBottomColor: c.border }]}>
-        <Text style={[styles.title, { color: c.text, flex: 1 }]}>{embedded ? "" : "Expenses"}</Text>
+      <View style={[styles.header, { borderBottomColor: c.border }, embedded && { paddingVertical: 4, justifyContent: "center" }]}>
+        {!embedded && <Text style={[styles.title, { color: c.text, flex: 1 }]}>Expenses</Text>}
         <Pressable onPress={() => setMonth(shiftMonth(month, -1))} hitSlop={8}>
-          <Text style={[styles.arrow, { color: c.text }]}>‹</Text>
+          <Icon as={ChevronLeft} color={c.text} size={22} />
         </Pressable>
         <Text style={{ color: c.text, fontWeight: "600", width: 120, textAlign: "center" }}>{monthLabel(month)}</Text>
         <Pressable onPress={() => setMonth(shiftMonth(month, 1))} hitSlop={8}>
-          <Text style={[styles.arrow, { color: c.text }]}>›</Text>
+          <Icon as={ChevronRight} color={c.text} size={22} />
         </Pressable>
       </View>
 
@@ -238,7 +240,7 @@ export default function ExpensesScreen({ embedded }: { embedded?: boolean }) {
         </View>
 
         <Pressable onPress={() => setShowSettings(!showSettings)} style={[styles.small, { borderColor: c.border, alignSelf: "flex-start" }]}>
-          <Text style={{ color: c.text, fontWeight: "600" }}>{showSettings ? "Hide" : "⚙ Categories & paydays"}</Text>
+          <IconLabel as={showSettings ? X : Settings2} color={c.text} style={{ fontWeight: "600" }}>{showSettings ? "Hide" : "Categories & paydays"}</IconLabel>
         </Pressable>
         {showSettings && <Settings c={c} cats={cats} budgets={budgets} />}
       </ScrollView>
@@ -356,9 +358,9 @@ function TxForm({
           <Pressable
             key={t.id}
             onPress={() => setType(t.id)}
-            style={[styles.small, { flex: 1, alignItems: "center", borderColor: type === t.id ? c.primary : c.border, backgroundColor: type === t.id ? c.primary : "transparent" }]}
+            style={[styles.small, { flex: 1, alignItems: "center", paddingHorizontal: 4, borderColor: type === t.id ? c.primary : c.border, backgroundColor: type === t.id ? c.primary : "transparent" }]}
           >
-            <Text style={{ color: type === t.id ? c.onPrimary : c.subtle, fontWeight: "700" }}>{t.label}</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: type === t.id ? c.onPrimary : c.subtle, fontWeight: "700" }}>{t.label}</Text>
           </Pressable>
         ))}
       </View>
@@ -431,7 +433,7 @@ function TxForm({
           }}
           style={[styles.row, { gap: 8 }]}
         >
-          <Text style={{ color: toLog ? c.primary : c.subtle, fontSize: 18 }}>{toLog ? "☑" : "☐"}</Text>
+          <Icon as={toLog ? SquareCheck : Square} color={toLog ? c.primary : c.subtle} size={20} />
           <Text style={{ color: c.subtle }}>Also add to that day's log</Text>
         </Pressable>
       )}
@@ -585,7 +587,7 @@ function Settings({ c, cats, budgets }: { c: Colors; cats: MoneyCategory[]; budg
                     ])
                   }
                 >
-                  <Text style={{ color: c.danger, fontSize: 16 }}>✕</Text>
+                  <Icon as={X} color={c.danger} />
                 </Pressable>
               </View>
             ))}

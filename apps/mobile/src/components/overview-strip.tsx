@@ -6,6 +6,8 @@ import { getOverview, shortVND } from "@notebook/shared";
 import { Pressable } from "@/components/ui/pressable";
 import { supabase } from "@/lib/supabase";
 import type { Colors } from "@/lib/theme";
+import { ChevronDown, ChevronRight } from "lucide-react-native";
+import { Icon } from "@/components/ui/icon";
 
 /** Dải tổng hợp tiền trên Today: tháng này, tiền tích luỹ, đầu tư, tổng tài sản. */
 export function OverviewStrip({ c }: { c: Colors }) {
@@ -36,7 +38,7 @@ export function OverviewStrip({ c }: { c: Colors }) {
     <View style={{ borderTopWidth: 2, borderBottomWidth: 2, borderColor: c.text }}>
       <Pressable onPress={toggle} style={{ flexDirection: "row", justifyContent: "space-between", paddingVertical: 8 }}>
         <Text style={{ color: c.text, fontWeight: "800", fontSize: 12, letterSpacing: 1.5 }}>MONEY OVERVIEW</Text>
-        <Text style={{ color: c.subtle }}>{open ? "▾" : "▸"}</Text>
+        <Icon as={open ? ChevronDown : ChevronRight} color={c.subtle} size={16} />
       </Pressable>
       {open && (
         <View style={{ flexDirection: "row", flexWrap: "wrap", borderTopWidth: 1, borderColor: c.border }}>

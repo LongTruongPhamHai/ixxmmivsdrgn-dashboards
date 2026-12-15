@@ -3,6 +3,8 @@ import { errorMessage } from "@notebook/shared";
 import { Alert, Text, View, type ViewStyle } from "react-native";
 import { Pressable } from "@/components/ui/pressable";
 import type { Colors } from "@/lib/theme";
+import { SquareCheck, Trash2, X, Check } from "lucide-react-native";
+import { Icon, IconLabel } from "@/components/ui/icon";
 
 /** Chế độ chọn nhiều để xoá một lượt. */
 export function useSelection() {
@@ -47,7 +49,7 @@ export function SelectBar({
     return (
       <View style={{ flexDirection: "row", justifyContent: "flex-end" }}>
         <Pressable onPress={sel.start} style={chip(c)}>
-          <Text style={{ color: c.text, fontSize: 12, fontWeight: "700" }}>☑ Select</Text>
+          <IconLabel as={SquareCheck} color={c.text} size={14} style={{ fontSize: 12, fontWeight: "700" }}>Select</IconLabel>
         </Pressable>
       </View>
     );
@@ -80,10 +82,10 @@ export function SelectBar({
         }
         style={[chip(c, true), !n && { opacity: 0.4 }]}
       >
-        <Text style={{ color: c.danger, fontSize: 12, fontWeight: "700" }}>🗑 Delete {n || ""}</Text>
+        <IconLabel as={Trash2} color={c.danger} size={14} style={{ fontSize: 12, fontWeight: "700" }}>Delete {n || ""}</IconLabel>
       </Pressable>
       <Pressable onPress={sel.stop} style={chip(c)} accessibilityLabel="Cancel selection">
-        <Text style={{ color: c.text, fontSize: 12, fontWeight: "700" }}>✕</Text>
+        <Icon as={X} color={c.text} size={14} />
       </Pressable>
     </View>
   );
@@ -108,7 +110,7 @@ export function SelectBox({ c, sel, id }: { c: Colors; sel: Selection; id: strin
         justifyContent: "center",
       }}
     >
-      {on && <Text style={{ color: c.onPrimary, fontSize: 13, fontWeight: "800" }}>✓</Text>}
+      {on && <Icon as={Check} color={c.onPrimary} size={14} strokeWidth={3} />}
     </Pressable>
   );
 }

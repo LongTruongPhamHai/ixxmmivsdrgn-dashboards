@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Share, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
-import { Fab, Group, Row, ScreenHeader, Segments, Sheet } from "@/components/ui/layout";
+import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Share, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Group, Row, ScreenHeader, Sheet } from "@/components/ui/layout";
 import { Pressable } from "@/components/ui/pressable";
 import { usePastEdit } from "@/components/past-edit";
 import { NotificationBell } from "@/components/notification-bell";
@@ -16,6 +16,8 @@ import { TaskSection } from "@/components/tasks";
 import { EntrySection } from "@/components/entries";
 import { ReviewSection } from "@/components/review";
 import { DailyTasks, TaskSearch } from "@/components/daily-tasks";
+import { ChevronLeft, ChevronRight, ChevronRight as Chevron, Ellipsis } from "lucide-react-native";
+import { Icon, type LucideIcon } from "@/components/ui/icon";
 
 export default function Today() {
   // Mở từ Tổng kết: ?date=YYYY-MM-DD
@@ -47,19 +49,10 @@ function Notebook({ initialDate }: { initialDate?: string }) {
   const active = day?.tasks.filter((t) => t.status !== "dropped") ?? [];
   const done = active.filter((t) => t.status === "done").length;
 
-  const [sheet, setSheet] = useState<null | "add" | "daily">(null);
-  const [mode, setMode] = useState<"task" | "log">("task");
-  const [text, setText] = useState("");
+  // Ô nhập task / log nằm ngay trong từng phần; nút ⋯ chỉ chứa thao tác phụ.
+  const [sheet, setSheet] = useState<null | "more" | "daily">(null);
   const canTask = !isPast || pastEdit;
   const canLog = date <= today && (isToday || (isPast && pastEdit));
-  const submit = () => {
-    const t = text.trim();
-    if (!t || !day) return;
-    if (mode === "task" && canTask) api.addTask(t, day.tasks.length ? Math.max(...day.tasks.map((x) => x.sort_order)) + 1 : 0);
-    else if (mode === "log" && canLog) api.addEntry(t);
-    else return;
-    setText("");
-  };
   const exportDay = () => {
     if (!day) return;
     const text = dayText(day);
@@ -84,9 +77,10 @@ function Notebook({ initialDate }: { initialDate?: string }) {
           onTitlePress={() => setDate(today)}
           right={
             <View style={{ flexDirection: "row", gap: 6 }}>
-              <NavButton c={c} label="‹" onPress={() => setDate(addDays(date, -1))} />
-              <NavButton c={c} label="›" onPress={() => setDate(addDays(date, 1))} />
+              <NavButton c={c} icon={ChevronLeft} label="Previous day" onPress={() => setDate(addDays(date, -1))} />
+              <NavButton c={c} icon={ChevronRight} label="Next day" onPress={() => setDate(addDays(date, 1))} />
               <NotificationBell c={c} onOpenDate={setDate} />
+              <NavButton c={c} icon={Ellipsis} label="More" onPress={() => setSheet("more")} />
             </View>
           }
         />
@@ -132,41 +126,13 @@ function Notebook({ initialDate }: { initialDate?: string }) {
             </>
           )}
         </ScrollView>
-        <Fab c={c} label="Add task or log line" onPress={() => setSheet("add")} />
       </KeyboardAvoidingView>
 
-      <Sheet c={c} open={sheet === "add"} title={formatDayVN(date)} onClose={() => setSheet(null)} onReset={text ? () => setText("") : undefined}>
-        <Segments
-          c={c}
-          value={mode}
-          onChange={setMode}
-          options={[
-            { id: "task", label: "Task" },
-            ...(date <= today ? [{ id: "log" as const, label: "Log line" }] : []),
-          ]}
-        />
-        {(mode === "task" ? canTask : canLog) ? (
-          <View style={{ flexDirection: "row", gap: 8 }}>
-            <TextInput
-              value={text}
-              onChangeText={setText}
-              autoFocus
-              placeholder={mode === "task" ? "What needs doing?" : "What happened?"}
-              placeholderTextColor={c.subtle}
-              onSubmitEditing={submit}
-              submitBehavior="submit"
-              style={[styles.input, { borderColor: c.border, color: c.text }]}
-            />
-            <Pressable onPress={submit} style={[styles.addBtn, { backgroundColor: c.primary, opacity: text.trim() ? 1 : 0.5 }]}>
-              <Text style={{ color: c.onPrimary, fontWeight: "700" }}>Add</Text>
-            </Pressable>
-          </View>
-        ) : (
-          <Text style={{ color: c.subtle }}>This day is read only. Unlock past days in Me → Settings.</Text>
-        )}
+      <Sheet c={c} open={sheet === "more"} title={formatDayVN(date)} onClose={() => setSheet(null)}>
         <View>
-          <Row c={c} title="Daily tasks" sub="Tasks added automatically on chosen days" right={<Text style={{ color: c.subtle }}>›</Text>} onPress={() => setSheet("daily")} />
-          {day && <Row c={c} title="Export this day" sub="Copy or share as text" right={<Text style={{ color: c.subtle }}>›</Text>} onPress={exportDay} />}
+          <Row c={c} title="Daily tasks" sub="Tasks added automatically on chosen days" right={<Icon as={Chevron} color={c.subtle} />} onPress={() => setSheet("daily")} />
+          {day && <Row c={c} title="Export this day" sub="Copy or share as text" right={<Icon as={Chevron} color={c.subtle} />} onPress={() => (setSheet(null), exportDay())} />}
+          {!isToday && <Row c={c} title="Back to today" right={<Icon as={Chevron} color={c.subtle} />} onPress={() => (setSheet(null), setDate(today))} />}
         </View>
       </Sheet>
 
@@ -178,15 +144,15 @@ function Notebook({ initialDate }: { initialDate?: string }) {
   );
 }
 
-function NavButton({ c, label, onPress }: { c: Colors; label: string; onPress: () => void }) {
+function NavButton({ c, icon, label, onPress }: { c: Colors; icon: LucideIcon; label: string; onPress: () => void }) {
   return (
     <Pressable
       onPress={onPress}
       hitSlop={8}
-      accessibilityLabel={label === "‹" ? "Previous day" : "Next day"}
+      accessibilityLabel={label}
       style={({ pressed }) => [styles.nav, { borderColor: c.border, backgroundColor: pressed ? c.muted : "transparent" }]}
     >
-      <Text style={{ color: c.text, fontSize: 22, lineHeight: 24 }}>{label}</Text>
+      <Icon as={icon} color={c.text} />
     </Pressable>
   );
 }
@@ -194,8 +160,6 @@ function NavButton({ c, label, onPress }: { c: Colors; label: string; onPress: (
 const styles = StyleSheet.create({
   nav: { width: 36, height: 36, borderWidth: 1, alignItems: "center", justifyContent: "center" },
   status: { textAlign: "center", fontSize: 12, fontWeight: "600", paddingVertical: 6 },
-  content: { padding: 20, gap: 22, paddingBottom: 110 },
+  content: { padding: 20, gap: 22, paddingBottom: 40 },
   progress: { height: 3, overflow: "hidden" },
-  input: { flex: 1, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15 },
-  addBtn: { paddingHorizontal: 18, justifyContent: "center" },
 });

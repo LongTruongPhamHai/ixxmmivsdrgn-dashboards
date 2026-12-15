@@ -6,6 +6,8 @@ import type { Colors } from "@/lib/theme";
 import { Markdown } from "./markdown";
 import { MdToolbar, useMdInput } from "./md-toolbar";
 import type { useNotebook } from "@/lib/use-notebook";
+import { CloudUpload } from "lucide-react-native";
+import { Icon } from "@/components/ui/icon";
 
 interface Props {
   entries: LogEntry[];
@@ -53,10 +55,10 @@ export function EntrySection({ entries, editable, api, c }: Props) {
           style={[styles.row, { borderLeftColor: c.primary }]}
         >
           <SelectBox c={c} sel={sel} id={e.id} />
-          <Text style={[styles.time, { color: c.subtle }]}>
-            {formatTimeVN(e.logged_at)}
-            {e.id.startsWith("local-") ? " ⏳" : ""}
-          </Text>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 3 }}>
+            <Text style={[styles.time, { color: c.subtle }]}>{formatTimeVN(e.logged_at)}</Text>
+            {e.id.startsWith("local-") && <Icon as={CloudUpload} color={c.subtle} size={12} />}
+          </View>
           <View style={{ flex: 1 }}>
             <Markdown text={e.text} c={c} />
           </View>

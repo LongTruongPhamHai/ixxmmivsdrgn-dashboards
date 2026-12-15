@@ -5,6 +5,8 @@ import { Pressable } from "@/components/ui/pressable";
 import { queryClient } from "@/lib/query";
 import { supabase } from "@/lib/supabase";
 import type { Colors } from "@/lib/theme";
+import { RotateCcw } from "lucide-react-native";
+import { IconLabel } from "@/components/ui/icon";
 
 /** Profile → Recently deleted: khôi phục hoặc xoá hẳn (30 ngày gần nhất). */
 export function Trash({ c }: { c: Colors }) {
@@ -36,7 +38,7 @@ export function Trash({ c }: { c: Colors }) {
           <Text style={{ color: c.text, flex: 1, fontSize: 13 }} numberOfLines={1}>
             {it.title}
           </Text>
-          <Text style={{ color: c.primary, fontSize: 12, fontWeight: "700" }}>Restore ›</Text>
+          <IconLabel as={RotateCcw} color={c.primary} size={13} gap={4} style={{ fontSize: 12, fontWeight: "700" }}>Restore</IconLabel>
         </Pressable>
       ))}
     </View>

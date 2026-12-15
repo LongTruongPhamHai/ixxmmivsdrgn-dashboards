@@ -11,6 +11,8 @@ import { useColors, type Colors } from "@/lib/theme";
 import { Markdown } from "@/components/markdown";
 import { PeriodNotes } from "@/components/period-notes";
 import { MoneySummary } from "@/components/money-summary";
+import { ChevronRight } from "lucide-react-native";
+import { IconLabel } from "@/components/ui/icon";
 
 const RANGES = [
   { days: 7, label: "7d" },
@@ -107,7 +109,7 @@ function Body({ data, range, c }: { data: Summary; range: number; c: Colors }) {
           </Text>
           {sel && (
             <Pressable onPress={() => openDay(sel.from)} hitSlop={8}>
-              <Text style={{ color: c.primary, fontWeight: "600", fontSize: 12 }}>Open ›</Text>
+              <IconLabel as={ChevronRight} color={c.primary} size={13} gap={2} style={{ fontWeight: "600", fontSize: 12 }}>Open</IconLabel>
             </Pressable>
           )}
         </View>

@@ -26,6 +26,8 @@ import { PriceHistory } from "@/components/price-history";
 import { queryClient } from "@/lib/query";
 import { supabase } from "@/lib/supabase";
 import { useColors, type Colors } from "@/lib/theme";
+import { X } from "lucide-react-native";
+import { Icon } from "@/components/ui/icon";
 
 const refresh = () => queryClient.invalidateQueries({ queryKey: ["investments"] });
 const signed = (n: number) => (n > 0 ? "+" : n < 0 ? "−" : "") + formatVND(Math.abs(n));
@@ -224,7 +226,7 @@ function InvestForm({ c, item, onSave, onCancel }: { c: Colors; item: Investment
         <Text style={[styles.cardTitle, { color: c.subtle, flex: 1 }]}>{item ? "Edit holding" : "New holding"}</Text>
         {item && (
           <Pressable hitSlop={10} onPress={onCancel}>
-            <Text style={{ color: c.subtle, fontSize: 16 }}>✕</Text>
+            <Icon as={X} color={c.subtle} />
           </Pressable>
         )}
       </View>

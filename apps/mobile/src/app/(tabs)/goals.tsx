@@ -40,7 +40,11 @@ import { FadeIn } from "@/components/ui/fade-in";
 import { SelectBar, SelectBox, useSelection } from "@/components/ui/select";
 import { queryClient } from "@/lib/query";
 import { supabase } from "@/lib/supabase";
+import { Fab, ScreenHeader, Sheet } from "@/components/ui/layout";
+import { NotificationBell } from "@/components/notification-bell";
 import { useColors, type Colors } from "@/lib/theme";
+import { Settings2, Check, Square, Hourglass, Lock, X } from "lucide-react-native";
+import { Icon, IconLabel } from "@/components/ui/icon";
 
 const refresh = () => queryClient.invalidateQueries({ queryKey: ["goals"] });
 const link = (t: GoalTask, id: string | null) =>
@@ -56,6 +60,7 @@ export default function GoalsScreen() {
   const c = useColors();
   const q = useQuery({ queryKey: ["goals"], queryFn: () => getGoals(supabase) });
   const tq = useQuery({ queryKey: ["goals", "tasks"], queryFn: () => getGoalTasks(supabase) });
+  const [adding, setAdding] = useState(false);
   const gq = useQuery({ queryKey: ["goals", "groups"], queryFn: () => getGoalGroups(supabase) });
   const cats = gq.data ?? GOAL_CATEGORIES;
   const [managing, setManaging] = useState(false);
@@ -94,25 +99,28 @@ export default function GoalsScreen() {
 
   return (
     <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: c.bg }}>
-      <View style={[styles.header, { borderBottomColor: c.border }]}>
-        <Text style={[styles.title, { color: c.text }]}>Goals</Text>
-        <Text style={{ color: c.subtle, fontSize: 12 }}>
-          {goals.filter((g) => g.status === "active").length} active · {goals.filter((g) => g.status === "done").length} achieved
-        </Text>
-      </View>
+      <ScreenHeader
+        c={c}
+        title="Goals"
+        subtitle={`${goals.filter((g) => g.status === "active").length} active · ${goals.filter((g) => g.status === "done").length} achieved`}
+        right={
+          <View style={{ flexDirection: "row", gap: 6 }}>
+            <Pressable
+              accessibilityLabel="Manage groups"
+              onPress={() => setManaging((m) => !m)}
+              style={{ borderWidth: 1, borderColor: managing ? c.primary : c.border, width: 36, height: 36, alignItems: "center", justifyContent: "center" }}
+            >
+              <Icon as={Settings2} color={managing ? c.primary : c.text} />
+            </Pressable>
+            <NotificationBell c={c} />
+          </View>
+        }
+      />
       <ScrollView
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={q.isRefetching} onRefresh={() => void q.refetch()} />}
       >
-        <View style={{ flexDirection: "row", gap: 8, alignItems: "flex-start" }}>
-          <View style={{ flex: 1 }}>
-            <NewGoal c={c} groups={cats} />
-          </View>
-          <Pressable onPress={() => setManaging((m) => !m)} style={{ borderWidth: 1, borderColor: c.text, paddingHorizontal: 12, paddingVertical: 10 }}>
-            <Text style={{ color: c.text, fontWeight: "700" }}>⚙ Groups</Text>
-          </Pressable>
-        </View>
         {managing && <GroupManager c={c} groups={cats} counts={Object.fromEntries(allGroups.map((g) => [g.id, g.goals.length]))} onClose={() => setManaging(false)} />}
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ borderBottomWidth: 1, borderBottomColor: c.border }}>
@@ -172,7 +180,7 @@ export default function GoalsScreen() {
                           onPress={() => patch(g, done ? { status: "active" } : { status: "done", progress: 100 })}
                           style={{ width: 20, height: 20, borderWidth: 2, borderColor: done ? c.primary : c.subtle, backgroundColor: done ? c.primary : "transparent", alignItems: "center", justifyContent: "center", marginTop: 1 }}
                         >
-                          {done && <Text style={{ color: c.onPrimary, fontSize: 12, fontWeight: "900" }}>✓</Text>}
+                          {done && <Icon as={Check} color={c.onPrimary} size={13} strokeWidth={3} />}
                         </Pressable>
                       )}
                       <Text style={{ flex: 1, color: c.text, fontWeight: "700", textDecorationLine: dropped ? "line-through" : "none" }}>
@@ -235,7 +243,7 @@ export default function GoalsScreen() {
                               onLongPress={() => Alert.alert("Unlink task?", t.title, [{ text: "Cancel", style: "cancel" }, { text: "Unlink", onPress: () => void link(t, null) }])}
                               style={styles.row}
                             >
-                              <Text style={{ color: t.status === "done" ? "#10b981" : t.status === "dropped" ? c.danger : c.subtle, fontSize: 12 }}>{t.status === "done" ? "✓" : t.status === "dropped" ? "✗" : "☐"}</Text>
+                              <Icon as={t.status === "done" ? Check : t.status === "dropped" ? X : Square} color={t.status === "done" ? "#10b981" : t.status === "dropped" ? c.danger : c.subtle} size={14} strokeWidth={2.25} />
                               <Text style={{ color: c.text, fontSize: 12, flex: 1, opacity: t.status === "done" ? 1 : 0.7 }} numberOfLines={1}>
                                 {t.title}
                               </Text>
@@ -252,7 +260,7 @@ export default function GoalsScreen() {
                       );
                     })()}
                     {g.years_from != null && !done && !dropped && (
-                      <Text style={{ color: c.subtle, fontSize: 11, fontWeight: "600" }}>⏳ ~{yearsLabel(g)} years</Text>
+                      <IconLabel as={Hourglass} color={c.subtle} size={12} gap={4} style={{ fontSize: 11, fontWeight: "600" }}>~{yearsLabel(g)} years</IconLabel>
                     )}
                     {left !== null && !done && !dropped && (
                       <Text style={{ color: left < 0 ? c.danger : c.subtle, fontSize: 11, fontWeight: "600" }}>
@@ -269,6 +277,8 @@ export default function GoalsScreen() {
         )}
         {goals.length > 0 && <Text style={{ color: c.subtle, fontSize: 12 }}>Tap a goal to track progress, mark achieved, drop or delete. Long-press a linked task to unlink it.</Text>}
       </ScrollView>
+      <Fab c={c} label="New goal" onPress={() => setAdding(true)} />
+      <NewGoal c={c} groups={cats} open={adding} onClose={() => setAdding(false)} />
     </SafeAreaView>
   );
 }
@@ -288,7 +298,7 @@ function TaskPicker({ c, linked, onPick }: { c: Colors; linked: GoalTask[]; onPi
       <TextInput value={text} onChangeText={setText} placeholder="Search your tasks…" placeholderTextColor={c.subtle} style={[styles.input, { borderColor: c.border, color: c.text, paddingVertical: 5 }]} />
       {list.slice(0, 12).map((t) => (
         <Pressable key={t.id} onPress={() => onPick(t)} style={[styles.row, { paddingVertical: 5 }]}>
-          <Text style={{ color: c.subtle, fontSize: 12 }}>{t.status === "done" ? "✓" : "☐"}</Text>
+          <Icon as={t.status === "done" ? Check : Square} color={c.subtle} size={14} />
           <Text style={{ color: c.text, fontSize: 13, flex: 1 }} numberOfLines={1}>
             {t.title}
           </Text>
@@ -308,8 +318,9 @@ function Step({ c, label, onPress }: { c: Colors; label: string; onPress: () => 
   );
 }
 
-function NewGoal({ c, groups }: { c: Colors; groups: GoalGroup[] }) {
-  const [open, setOpen] = useState(false);
+/** Form "New goal" trong bảng trượt, cùng kiểu với form thu/chi. */
+function NewGoal({ c, groups, open, onClose }: { c: Colors; groups: GoalGroup[]; open: boolean; onClose: () => void }) {
+  const setOpen = (v: boolean) => !v && onClose();
   const [category, setCategory] = useState<string>("finance");
   const [title, setTitle] = useState("");
   const [target, setTarget] = useState("");
@@ -354,42 +365,34 @@ function NewGoal({ c, groups }: { c: Colors; groups: GoalGroup[] }) {
     }
   };
 
-  if (!open)
-    return (
-      <Pressable onPress={() => setOpen(true)} style={[styles.primary, { backgroundColor: c.primary }]}>
-        <Text style={{ color: c.onPrimary, fontWeight: "700" }}>+ New goal</Text>
-      </Pressable>
-    );
+  const reset = () => (setTitle(""), setTarget(""), setYears(""), setNotes(""), setMetric(""), setAmt(""), setAmt2(""), setError(""));
+  const field = [styles.input, { borderColor: c.border, color: c.text }];
   return (
-    <View style={[styles.card, { borderColor: c.border, backgroundColor: c.card }]}>
-      <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-        <Text style={[styles.cardTitle, { color: c.subtle }]}>New goal</Text>
-        <Pressable hitSlop={8} onPress={() => (setOpen(false), setError(""))}>
-          <Text style={{ color: c.subtle, fontWeight: "700" }}>Cancel</Text>
-        </Pressable>
-      </View>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+    <Sheet c={c} open={open} title="New goal" onClose={() => (onClose(), setError(""))} onReset={reset}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }} keyboardShouldPersistTaps="handled">
         {groups.map((cat) => (
           <Pressable
             key={cat.id}
             onPress={() => setCategory(cat.id)}
             style={[styles.chip, { borderColor: category === cat.id ? c.primary : c.border, backgroundColor: category === cat.id ? c.muted : "transparent" }]}
           >
-            <Text style={{ color: category === cat.id ? c.primary : c.text, fontSize: 13 }}>
+            <Text style={{ color: category === cat.id ? c.primary : c.text, fontSize: 14 }}>
               {cat.icon} {cat.label}
             </Text>
           </Pressable>
         ))}
+      </ScrollView>
+      <TextInput value={title} onChangeText={setTitle} placeholder="Goal, e.g. Save 200 million VND" placeholderTextColor={c.subtle} style={field} />
+      <View style={{ flexDirection: "row", gap: 8 }}>
+        <TextInput value={years} onChangeText={setYears} placeholder="Years, e.g. 3-5" placeholderTextColor={c.subtle} keyboardType="numbers-and-punctuation" style={[field, { flex: 1 }]} />
+        <TextInput value={target} onChangeText={setTarget} placeholder={`Target ${datePlaceholder()}`} placeholderTextColor={c.subtle} keyboardType="numbers-and-punctuation" style={[field, { flex: 1 }]} />
       </View>
-      <TextInput value={title} onChangeText={setTitle} placeholder="e.g. Save 200 million VND" placeholderTextColor={c.subtle} style={[styles.input, { borderColor: c.border, color: c.text }]} />
-      <TextInput value={years} onChangeText={setYears} placeholder="Estimated years, e.g. 3-5 (optional)" placeholderTextColor={c.subtle} keyboardType="numbers-and-punctuation" style={[styles.input, { borderColor: c.border, color: c.text }]} />
-      <TextInput value={target} onChangeText={setTarget} placeholder={`Target date ${datePlaceholder()} (optional)`} placeholderTextColor={c.subtle} keyboardType="numbers-and-punctuation" style={[styles.input, { borderColor: c.border, color: c.text }]} />
-      <TextInput value={notes} onChangeText={setNotes} placeholder="Why it matters, plan… (optional)" placeholderTextColor={c.subtle} multiline style={[styles.input, { borderColor: c.border, color: c.text, minHeight: 60 }]} />
+      <TextInput value={notes} onChangeText={setNotes} placeholder="Why it matters, plan… (optional)" placeholderTextColor={c.subtle} multiline style={[field, { minHeight: 60 }]} />
       {category === "finance" && (
         <View style={{ gap: 8, borderLeftWidth: 2, borderLeftColor: c.primary, paddingLeft: 10 }}>
           <Text style={{ color: c.text, fontSize: 12, fontWeight: "700" }}>Measure in money</Text>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-            {[{ id: "" as const, label: "No" }, ...GOAL_METRICS].map((m) => (
+            {[{ id: "" as const, label: "Not money" }, ...GOAL_METRICS].map((m) => (
               <Pressable key={m.id} onPress={() => setMetric(m.id)} style={[styles.chip, { borderColor: metric === m.id ? c.primary : c.border }]}>
                 <Text style={{ color: metric === m.id ? c.primary : c.text, fontSize: 13 }}>{m.label}</Text>
               </Pressable>
@@ -405,17 +408,17 @@ function NewGoal({ c, groups }: { c: Colors; groups: GoalGroup[] }) {
         </View>
       )}
       {!!error && <Text style={{ color: c.danger, fontSize: 12 }}>{error}</Text>}
-      <Pressable onPress={() => void add()} style={[styles.primary, { backgroundColor: c.primary }]}>
+      <Pressable onPress={() => void add()} style={[styles.primary, { backgroundColor: c.primary, opacity: title.trim() ? 1 : 0.5 }]}>
         <Text style={{ color: c.onPrimary, fontWeight: "700" }}>Add goal</Text>
       </Pressable>
-    </View>
+    </Sheet>
   );
 }
 
 const styles = StyleSheet.create({
   header: { paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth },
   title: { fontSize: 22, fontWeight: "800" },
-  content: { padding: 16, gap: 14, paddingBottom: 40 },
+  content: { padding: 16, gap: 14, paddingBottom: 100 },
   card: { borderTopWidth: 1.5, paddingTop: 12, paddingBottom: 6, gap: 10 },
   cardTitle: { fontSize: 12, fontWeight: "700", textTransform: "uppercase", letterSpacing: 0.8 },
   goal: { borderWidth: 1, borderRadius: 0, padding: 10, gap: 6 },
@@ -446,7 +449,7 @@ function GroupManager({ c, groups, counts, onClose }: { c: Colors; groups: GoalG
           <TextInput defaultValue={g.label} onEndEditing={(e) => e.nativeEvent.text.trim() && e.nativeEvent.text !== g.label && run(saveGoalGroup(supabase, { ...g, label: e.nativeEvent.text }))} style={[styles.input, { flex: 1, borderColor: c.border, color: c.text, paddingVertical: 5 }]} />
           <Text style={{ color: c.subtle, width: 22, textAlign: "right" }}>{counts[g.id] ?? 0}</Text>
           {LOCKED_GROUPS.includes(g.id) ? (
-            <Text style={{ width: 24, textAlign: "center" }}>🔒</Text>
+            <View style={{ width: 24, alignItems: "center" }}><Icon as={Lock} color={c.subtle} size={15} /></View>
           ) : (
             <Pressable
               hitSlop={6}
@@ -458,7 +461,7 @@ function GroupManager({ c, groups, counts, onClose }: { c: Colors; groups: GoalG
               }
               style={{ width: 24, alignItems: "center" }}
             >
-              <Text style={{ color: c.danger, fontWeight: "800" }}>✕</Text>
+              <Icon as={X} color={c.danger} />
             </Pressable>
           )}
         </View>

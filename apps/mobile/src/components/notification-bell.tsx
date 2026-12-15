@@ -6,6 +6,8 @@ import { getNotices, readNoticeIds, saveNoticeIds, type AppNotice } from "@noteb
 import { Pressable } from "@/components/ui/pressable";
 import { supabase } from "@/lib/supabase";
 import type { Colors } from "@/lib/theme";
+import { Bell } from "lucide-react-native";
+import { Icon } from "@/components/ui/icon";
 
 /** Chuông thông báo (đầu màn Today): số chưa đọc + thẻ danh sách. */
 export function NotificationBell({ c, onOpenDate }: { c: Colors; onOpenDate?: (d: string) => void }) {
@@ -45,7 +47,7 @@ export function NotificationBell({ c, onOpenDate }: { c: Colors; onOpenDate?: (d
         onPress={() => (setOpen(true), void q.refetch())}
         style={{ borderWidth: 1, borderColor: c.border, width: 36, height: 36, alignItems: "center", justifyContent: "center" }}
       >
-        <Text style={{ color: c.text, fontSize: 16 }}>🔔</Text>
+        <Icon as={Bell} color={c.text} />
         {unread.length > 0 && (
           <View style={{ position: "absolute", top: -4, right: -4, backgroundColor: c.primary, minWidth: 16, height: 16, alignItems: "center", justifyContent: "center", paddingHorizontal: 3 }}>
             <Text style={{ color: c.onPrimary, fontSize: 10, fontWeight: "800" }}>{unread.length}</Text>

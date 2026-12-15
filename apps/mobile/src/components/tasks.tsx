@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Modal, StyleSheet, Text, TextInput, View } from "react-native";
 import { Pressable } from "@/components/ui/pressable";
 import { PopIn } from "@/components/ui/fade-in";
@@ -8,6 +8,8 @@ import type { Colors } from "@/lib/theme";
 import { inlineMarkdown } from "./markdown";
 import type { useNotebook } from "@/lib/use-notebook";
 import { supabase } from "@/lib/supabase";
+import { Check, RotateCcw, ArrowRight, Hourglass, History } from "lucide-react-native";
+import { Icon, type LucideIcon } from "@/components/ui/icon";
 
 interface Props {
   tasks: Task[];
@@ -93,7 +95,7 @@ export function TaskSection({ tasks, editable, api, c }: Props) {
               onPress={() => add(s)}
               style={({ pressed }) => [styles.suggestRow, pressed && { backgroundColor: c.muted }]}
             >
-              <Text style={{ color: c.subtle }}>↺</Text>
+              <Icon as={RotateCcw} color={c.subtle} size={15} />
               <Text style={{ flex: 1, color: c.text }} numberOfLines={1}>
                 {inlineMarkdown(s, c)}
               </Text>
@@ -175,7 +177,7 @@ export function TaskSection({ tasks, editable, api, c }: Props) {
                 done && { backgroundColor: c.primary },
               ]}
             >
-              {done && <PopIn><Text style={{ color: c.onPrimary, fontWeight: "700" }}>✓</Text></PopIn>}
+              {done && <PopIn><Icon as={Check} color={c.onPrimary} size={14} strokeWidth={3} /></PopIn>}
             </Pressable>}
 
             <Text
@@ -192,20 +194,20 @@ export function TaskSection({ tasks, editable, api, c }: Props) {
 
             {task.status === "doing" && <Text style={[styles.badge, { color: c.primary }]}>Doing</Text>}
             {moved && (
-              <Text style={[styles.badge, { color: c.subtle, backgroundColor: c.muted }]}>→ {shortDay(task.carried_to!)}</Text>
+              <Badge icon={ArrowRight} color={c.subtle} bg={c.muted}>{shortDay(task.carried_to!)}</Badge>
             )}
             {task.due_date && !done && !dropped && (() => {
               const left = daysBetween(todayVN(), task.due_date);
               return (
-                <Text style={[styles.badge, { color: left <= 0 ? c.danger : c.primary, backgroundColor: c.muted }]}>
-                  ⏳ {left < 0 ? `-${-left}d` : left === 0 ? "today" : `${shortDay(task.due_date)} · ${left}d`}
-                </Text>
+                <Badge icon={Hourglass} color={left <= 0 ? c.danger : c.primary} bg={c.muted}>
+                  {left < 0 ? `-${-left}d` : left === 0 ? "today" : `${shortDay(task.due_date)} · ${left}d`}
+                </Badge>
               );
             })()}
             {carried > 0 && (
-              <Text style={[styles.badge, { color: c.warn, backgroundColor: c.warnBg }]}>
-                ↻ {shortDay(task.original_date)} · {carried}d
-              </Text>
+              <Badge icon={History} color={c.warn} bg={c.warnBg}>
+                {shortDay(task.original_date)} · {carried}d late
+              </Badge>
             )}
           </Pressable>
         );
@@ -295,7 +297,18 @@ function useTitleSuggestions(typed: string) {
   return items;
 }
 
+/** Small tag next to a task: icon + short text, only as wide as its content. */
+function Badge({ icon, color, bg, children }: { icon: LucideIcon; color: string; bg: string; children: ReactNode }) {
+  return (
+    <View style={[styles.badgeBox, { backgroundColor: bg }]}>
+      <Icon as={icon} color={color} size={11} strokeWidth={2.25} />
+      <Text style={[styles.badge, { color }]}>{children}</Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  badgeBox: { flexDirection: "row", alignItems: "center", gap: 4, alignSelf: "flex-start", paddingHorizontal: 6, paddingVertical: 2 },
   suggest: { borderWidth: 1, borderRadius: 0, padding: 6, gap: 2 },
   suggestRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 6, paddingVertical: 7, borderRadius: 0 },
   input: { borderWidth: 1, borderRadius: 0, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15 },

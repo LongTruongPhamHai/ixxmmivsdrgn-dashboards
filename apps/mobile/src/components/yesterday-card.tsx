@@ -5,6 +5,8 @@ import { addDays, dayStats, dayText, formatDayVN, todayVN } from "@notebook/shar
 import { Pressable } from "@/components/ui/pressable";
 import { useDayQuery } from "@/lib/use-notebook";
 import type { Colors } from "@/lib/theme";
+import { X } from "lucide-react-native";
+import { Icon } from "@/components/ui/icon";
 
 const KEY = "yesterday-card-seen";
 const SKY = "#0ea5e9";
@@ -34,7 +36,7 @@ export function YesterdayCard({ c, onOpen }: { c: Colors; onOpen: (date: string)
           <Text style={{ color: c.subtle, fontSize: 12 }}>{formatDayVN(yesterday)}</Text>
         </View>
         <Pressable hitSlop={10} onPress={close}>
-          <Text style={{ color: c.subtle, fontSize: 16 }}>✕</Text>
+          <Icon as={X} color={c.subtle} />
         </Pressable>
       </View>
 
