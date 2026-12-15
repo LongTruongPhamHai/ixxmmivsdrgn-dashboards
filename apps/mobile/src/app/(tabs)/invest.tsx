@@ -180,11 +180,22 @@ function Stat({ c, label, value }: { c: Colors; label: string; value: string }) 
   );
 }
 
+/** Quantity = total invested / price per unit, up to 4 decimals. */
+function autoQty(cost: string, price: string): string {
+  const c = parseVND(cost), p = parseVND(price);
+  if (c == null || p == null || p <= 0) return "";
+  return String(Math.round((c / p) * 10000) / 10000);
+}
+
 function InvestForm({ c, item, onSave, onCancel }: { c: Colors; item: Investment | null; onSave: (d: InvestmentInput, id?: string) => Promise<unknown>; onCancel: () => void }) {
   const [kind, setKind] = useState<InvestKind>(item?.kind ?? "stock");
   const [name, setName] = useState(item?.name ?? "");
   const [cost, setCost] = useState(item ? groupDigits(String(item.cost)) : "");
   const [qty, setQty] = useState(num(item?.quantity));
+  const [qtyAuto, setQtyAuto] = useState(item?.quantity == null);
+  const setCostAuto = (v: string) => (setCost(groupDigits(v)), qtyAuto && setQty(autoQty(v, price)));
+  const setPriceAuto = (v: string) => (setPrice(groupDigits(v)), qtyAuto && setQty(autoQty(cost, v)));
+  const editQty = (v: string) => (setQty(v), setQtyAuto(!v.trim()));
   const [unit, setUnit] = useState(item?.unit ?? "shares");
   const [price, setPrice] = useState(item?.price != null ? groupDigits(String(item.price)) : "");
   const [rate, setRate] = useState(num(item?.rate));
@@ -216,7 +227,7 @@ function InvestForm({ c, item, onSave, onCancel }: { c: Colors; item: Investment
       },
       item?.id,
     ).then(() => {
-      if (!item) (setName(""), setCost(""), setQty(""), setPrice(""), setRate(""), setTerm(""), setNotes(""));
+      if (!item) (setName(""), setCost(""), setQty(""), setQtyAuto(true), setPrice(""), setRate(""), setTerm(""), setNotes(""));
     });
   };
 
@@ -247,7 +258,7 @@ function InvestForm({ c, item, onSave, onCancel }: { c: Colors; item: Investment
         ))}
       </View>
       <TextInput value={name} onChangeText={setName} placeholder={savings ? "e.g. Vietcombank 12-month deposit" : "Name, e.g. FPT / DCDS / SJC ring"} placeholderTextColor={c.subtle} style={input} />
-      <TextInput value={cost} onChangeText={(v) => setCost(groupDigits(v))} placeholder="Total invested (VND)" placeholderTextColor={c.subtle} keyboardType="number-pad" style={input} />
+      <TextInput value={cost} onChangeText={setCostAuto} placeholder="Total invested (VND)" placeholderTextColor={c.subtle} keyboardType="number-pad" style={input} />
       {savings ? (
         <View style={[styles.row, { flexWrap: "wrap" }]}>
           <TextInput value={rate} onChangeText={setRate} placeholder="Rate %/yr" placeholderTextColor={c.subtle} keyboardType="decimal-pad" style={[input, { width: 90 }]} />
@@ -256,9 +267,9 @@ function InvestForm({ c, item, onSave, onCancel }: { c: Colors; item: Investment
         </View>
       ) : (
         <View style={[styles.row, { flexWrap: "wrap" }]}>
-          <TextInput value={qty} onChangeText={setQty} placeholder="Quantity" placeholderTextColor={c.subtle} keyboardType="decimal-pad" style={[input, { width: 90 }]} />
+          <TextInput value={qty} onChangeText={editQty} placeholder="Qty (auto)" placeholderTextColor={c.subtle} keyboardType="decimal-pad" style={[input, { width: 90 }]} />
           <TextInput value={unit} onChangeText={setUnit} placeholder="Unit" placeholderTextColor={c.subtle} style={[input, { width: 80 }]} />
-          <TextInput value={price} onChangeText={(v) => setPrice(groupDigits(v))} placeholder="Price / unit" placeholderTextColor={c.subtle} keyboardType="number-pad" style={[input, { flex: 1, minWidth: 110 }]} />
+          <TextInput value={price} onChangeText={setPriceAuto} placeholder="Price / unit" placeholderTextColor={c.subtle} keyboardType="number-pad" style={[input, { flex: 1, minWidth: 110 }]} />
         </View>
       )}
       <TextInput value={notes} onChangeText={setNotes} placeholder="Notes (optional)" placeholderTextColor={c.subtle} style={input} />
@@ -266,7 +277,7 @@ function InvestForm({ c, item, onSave, onCancel }: { c: Colors; item: Investment
       <Pressable
         onPress={() => {
           if (item) return onCancel();
-          setName(""), setCost(""), setQty(""), setPrice(""), setRate(""), setTerm(""), setNotes(""), setError("");
+          setName(""), setCost(""), setQty(""), setQtyAuto(true), setPrice(""), setRate(""), setTerm(""), setNotes(""), setError("");
         }}
         style={[styles.primary, { borderWidth: 1, borderColor: c.border, paddingVertical: 9 }]}
       >

@@ -236,12 +236,23 @@ function Row({ i, onEdit, onSave, onDelete }: { i: Investment; onEdit: () => voi
   );
 }
 
+/** Quantity = total invested / price per unit, up to 4 decimals. */
+function autoQty(cost: string, price: string): string {
+  const c = parseVND(cost), p = parseVND(price);
+  if (c == null || p == null || p <= 0) return "";
+  return String(Math.round((c / p) * 10000) / 10000);
+}
+
 function InvestForm({ item, onSave, onCancel }: { item: Investment | null; onSave: (d: InvestmentInput, id?: string) => void; onCancel: () => void }) {
   const ref = useScrollIntoView<HTMLFormElement>(!!item);
   const [kind, setKind] = useState<InvestKind>(item?.kind ?? "stock");
   const [name, setName] = useState(item?.name ?? "");
   const [cost, setCost] = useState(item ? groupDigits(String(item.cost)) : "");
   const [qty, setQty] = useState(num(item?.quantity));
+  const [qtyAuto, setQtyAuto] = useState(item?.quantity == null);
+  const setCostAuto = (v: string) => (setCost(groupDigits(v)), qtyAuto && setQty(autoQty(v, price)));
+  const setPriceAuto = (v: string) => (setPrice(groupDigits(v)), qtyAuto && setQty(autoQty(cost, v)));
+  const editQty = (v: string) => (setQty(v), setQtyAuto(!v.trim()));
   const [unit, setUnit] = useState(item?.unit ?? investKind("stock").unit);
   const [price, setPrice] = useState(item?.price != null ? groupDigits(String(item.price)) : "");
   const [rate, setRate] = useState(num(item?.rate));
@@ -306,7 +317,7 @@ function InvestForm({ item, onSave, onCancel }: { item: Investment | null; onSav
           placeholder={savings ? "e.g. Vietcombank 12-month deposit" : kind === "gold" ? "e.g. SJC gold ring" : kind === "fund" ? "e.g. DCDS" : "e.g. FPT"}
           className={cn(input, "min-w-0 flex-1")}
         />
-        <input value={cost} onChange={(e) => setCost(groupDigits(e.target.value))} placeholder="Total invested (VND)" title="Total money put in, fees included" className={cn(input, "w-48")} />
+        <input value={cost} onChange={(e) => setCostAuto(e.target.value)} placeholder="Total invested (VND)" title="Total money put in, fees included" className={cn(input, "w-48")} />
       </div>
       {savings ? (
         <div className="flex flex-wrap items-center gap-2">
@@ -317,9 +328,9 @@ function InvestForm({ item, onSave, onCancel }: { item: Investment | null; onSav
         </div>
       ) : (
         <div className="flex flex-wrap gap-2">
-          <input value={qty} onChange={(e) => setQty(e.target.value)} placeholder="Quantity" className={cn(input, "w-32")} />
+          <input value={qty} onChange={(e) => editQty(e.target.value)} placeholder="Quantity (auto)" title="Filled from total invested ÷ price; type to override" className={cn(input, "w-32")} />
           <input value={unit} onChange={(e) => setUnit(e.target.value)} placeholder="Unit" className={cn(input, "w-28")} />
-          <input value={price} onChange={(e) => setPrice(groupDigits(e.target.value))} placeholder={`Current price / ${unit || "unit"} (VND)`} className={cn(input, "w-56")} />
+          <input value={price} onChange={(e) => setPriceAuto(e.target.value)} placeholder={`Current price / ${unit || "unit"} (VND)`} className={cn(input, "w-56")} />
         </div>
       )}
       <div className="flex flex-wrap gap-2">
