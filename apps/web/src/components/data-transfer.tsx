@@ -5,6 +5,7 @@ import { useRef, useState } from "react";
 import { Download, Upload } from "lucide-react";
 import { buildDocx, readDocxBlocks } from "@/lib/notebook-docx/docx-io";
 import { exportFileName, loadNotebook, planImport, runImport, type ImportPlan } from "@/lib/notebook-docx/data";
+import { DateInput } from "@/components/ui/date-input";
 import { parseBlocks } from "@/lib/notebook-docx/format";
 
 const inputClass =
@@ -61,11 +62,11 @@ function ExportForm() {
       <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2">
         <label className="space-y-1 text-xs text-muted-foreground">
           From
-          <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className={inputClass} />
+          <DateInput  value={from} onChange={(v) => setFrom(v)} className={inputClass} />
         </label>
         <label className="space-y-1 text-xs text-muted-foreground">
           To
-          <input type="date" value={to} onChange={(e) => setTo(e.target.value)} className={inputClass} />
+          <DateInput  value={to} onChange={(v) => setTo(v)} className={inputClass} />
         </label>
       </div>
       <Message {...msg} />
@@ -163,11 +164,11 @@ function ImportForm({ userId }: { userId: string }) {
       <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2">
         <label className="space-y-1 text-xs text-muted-foreground">
           From
-          <input type="date" value={from} onChange={(e) => (setFrom(e.target.value), void analyse(file, e.target.value))} className={inputClass} />
+          <DateInput  value={from} onChange={(v) => (setFrom(v), void analyse(file, v))} className={inputClass} />
         </label>
         <label className="space-y-1 text-xs text-muted-foreground">
           To
-          <input type="date" value={to} onChange={(e) => (setTo(e.target.value), void analyse(file, from, e.target.value))} className={inputClass} />
+          <DateInput  value={to} onChange={(v) => (setTo(v), void analyse(file, from, v))} className={inputClass} />
         </label>
       </div>
       <label className="flex items-start gap-2 text-xs">

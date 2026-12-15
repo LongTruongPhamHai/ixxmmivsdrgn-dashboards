@@ -9,6 +9,7 @@ import { BusyOverlay } from "@/components/busy-overlay";
 import { NotificationBell } from "@/components/notification-bell";
 import { ErrorListener } from "@/components/error-listener";
 import { HistoryMenu } from "@/components/history-menu";
+import { InputClear } from "@/components/input-clear";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { BarChart3, LineChart, NotebookPen, Target, UserRound, Wallet } from "lucide-react";
@@ -39,6 +40,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="min-h-screen pb-16 sm:pb-0">
       <BusyOverlay />
       <ErrorListener />
+      <InputClear />
       <nav className="sticky top-0 z-40 border-b-2 border-foreground bg-background">
         <div className="mx-auto flex max-w-5xl items-center gap-1 px-4 sm:px-6">
           <Link href="/" className="mr-4 flex items-center gap-2 py-2">

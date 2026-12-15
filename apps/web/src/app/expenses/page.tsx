@@ -15,6 +15,7 @@ import {
   moneyStats,
   typeStats,
   getFixedSuggestions,
+  skipFixedSuggestion,
   parsePayday,
   groupDigits,
   paydayLabel,
@@ -42,6 +43,7 @@ import { SelectBar, SelectBox, useSelection } from "@/components/select-bar";
 import { IncomeReminder } from "@/components/income-reminder";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
+import { DateInput } from "@/components/ui/date-input";
 import { useScrollIntoView } from "@/lib/use-scroll-into-view";
 
 export default function ExpensesPage() {
@@ -328,6 +330,17 @@ function FixedSuggestions({
     setBusy(null);
   };
 
+  const skip = async (t: Transaction) => {
+    setBusy(t.id);
+    try {
+      await skipFixedSuggestion(supabase, month, t);
+      setItems((list) => list.filter((x) => x.id !== t.id));
+    } catch (e) {
+      onError(e);
+    }
+    setBusy(null);
+  };
+
   return (
     <section className="ui-fade space-y-2 rounded-2xl border border-sky-500/30 bg-sky-500/5 p-4">
       <h2 className="text-sm font-bold text-sky-700 dark:text-sky-300">Fixed items from last month · not logged yet</h2>
@@ -363,6 +376,15 @@ function FixedSuggestions({
               className="rounded-lg bg-primary px-3 py-1 text-xs font-semibold text-primary-foreground disabled:opacity-50"
             >
               Log
+            </button>
+            <button
+              type="button"
+              disabled={busy === t.id}
+              onClick={() => void skip(t)}
+              title="Not this month: hide this suggestion until next month"
+              className="rounded-lg border border-border px-2.5 py-1 text-xs font-semibold text-muted-foreground hover:bg-muted disabled:opacity-50"
+            >
+              Skip
             </button>
           </div>
         );
@@ -536,18 +558,17 @@ function TxForm({
             </option>
           ))}
         </select>
-        <input type="date" value={day} onChange={(e) => setDay(e.target.value)} title={type === "daily" ? "From" : "Date"} className="rounded-lg border border-border bg-background px-2 py-1.5 text-sm" />
+        <DateInput  value={day} onChange={(v) => setDay(v)} title={type === "daily" ? "From" : "Date"} className="rounded-lg border border-border bg-background px-2 py-1.5 text-sm" />
         {type === "daily" && (
           <>
             <span className="text-xs text-muted-foreground">to</span>
-            <input
-              type="date"
+            <DateInput
+              
               value={toDay}
               min={day}
-              onChange={(e) => setToDay(e.target.value)}
+              onChange={(v) => setToDay(v)}
               title="Until (optional): one entry for a range of days"
-              className="rounded-lg border border-border bg-background px-2 py-1.5 text-sm"
-            />
+              className="rounded-lg border border-border bg-background px-2 py-1.5 text-sm" />
             {toDay && (
               <button type="button" onClick={() => setToDay("")} aria-label="Clear end date" className="rounded p-1 text-muted-foreground hover:bg-muted">
                 <X className="h-3.5 w-3.5" />
@@ -593,6 +614,16 @@ function TxForm({
             />
             Add to log
           </label>
+        )}
+        {!editing?.id && (amount || note || toDay || categoryId) && (
+          <button
+            type="button"
+            onClick={() => (setAmount(""), setNote(""), setToDay(""), setCategoryId(""), setDay(defaultDay))}
+            title="Clear the form"
+            className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-muted-foreground hover:bg-muted"
+          >
+            Reset
+          </button>
         )}
         <button type="submit" disabled={!total || busy} className="rounded-lg bg-primary px-5 py-1.5 text-sm font-semibold text-primary-foreground disabled:opacity-50">
           {editing?.id ? "Save" : "Add"}

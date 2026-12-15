@@ -135,18 +135,12 @@ export async function deleteRecurringTask(sb: SupabaseClient, id: string): Promi
 
 /** Tìm task theo tên (mới nhất trước). Bỏ các bản đã dời sang ngày khác để mỗi task chỉ hiện một lần. */
 export async function searchTasks(sb: SupabaseClient, query: string, limit = 50): Promise<Task[]> {
-  const q = query.trim().replace(/[%_\\,()]/g, " ");
-  if (!q) return [];
-  return unwrap(
-    await sb
-      .from("tasks")
-      .select("*")
-      .is("deleted_at", null)
-      .is("carried_to", null)
-      .ilike("title", `%${q}%`)
-      .order("planned_for", { ascending: false })
-      .limit(limit),
-  );
+  // Mỗi từ chỉ cần có trong tên, không cần đúng thứ tự ("web deploy" khớp "deploy the web").
+  const words = query.trim().replace(/[%_\\,()]/g, " ").split(/\s+/).filter(Boolean).slice(0, 8);
+  if (!words.length) return [];
+  let q = sb.from("tasks").select("*").is("deleted_at", null).is("carried_to", null);
+  for (const w of words) q = q.ilike("title", `%${w}%`);
+  return unwrap(await q.order("planned_for", { ascending: false }).limit(limit));
 }
 
 /** Thứ tự hiển thị TODO: task hằng ngày lên đầu, còn lại theo sort_order (kéo thả). */

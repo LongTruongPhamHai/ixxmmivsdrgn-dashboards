@@ -14,7 +14,7 @@ export function MoneySummary({ c, from, to }: { c: Colors; from: string; to: str
     <View style={[styles.card, { backgroundColor: c.card, borderColor: c.border }]}>
       <View style={styles.row}>
         <Text style={[styles.title, { color: c.subtle, flex: 1 }]}>Money</Text>
-        <Pressable onPress={() => router.navigate("/expenses" as Href) /* route types regenerate on next expo start */} hitSlop={8}>
+        <Pressable onPress={() => router.navigate("/money" as Href) /* route types regenerate on next expo start */} hitSlop={8}>
           <Text style={{ color: c.primary, fontWeight: "600", fontSize: 12 }}>Open →</Text>
         </Pressable>
       </View>
@@ -56,7 +56,7 @@ function Cell({ c, label, value, color }: { c: Colors; label: string; value: str
 }
 
 const styles = StyleSheet.create({
-  card: { borderWidth: 1, borderRadius: 0, padding: 14, gap: 10 },
+  card: { borderTopWidth: 1.5, paddingTop: 12, paddingBottom: 6, gap: 10 },
   title: { fontSize: 12, fontWeight: "700", textTransform: "uppercase", letterSpacing: 0.8 },
   row: { flexDirection: "row", alignItems: "center", gap: 8 },
   bar: { height: 6, borderRadius: 0, overflow: "hidden" },

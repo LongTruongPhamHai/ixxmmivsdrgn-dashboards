@@ -416,7 +416,7 @@ const styles = StyleSheet.create({
   header: { paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth },
   title: { fontSize: 22, fontWeight: "800" },
   content: { padding: 16, gap: 14, paddingBottom: 40 },
-  card: { borderWidth: 1, borderRadius: 0, padding: 14, gap: 10 },
+  card: { borderTopWidth: 1.5, paddingTop: 12, paddingBottom: 6, gap: 10 },
   cardTitle: { fontSize: 12, fontWeight: "700", textTransform: "uppercase", letterSpacing: 0.8 },
   goal: { borderWidth: 1, borderRadius: 0, padding: 10, gap: 6 },
   row: { flexDirection: "row", alignItems: "center", gap: 8 },

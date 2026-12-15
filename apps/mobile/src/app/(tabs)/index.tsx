@@ -1,12 +1,9 @@
-import { useState, type ReactNode } from "react";
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Share, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useState } from "react";
+import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Share, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Fab, Group, Row, ScreenHeader, Segments, Sheet } from "@/components/ui/layout";
 import { Pressable } from "@/components/ui/pressable";
-import { IncomeReminder } from "@/components/income-reminder";
-import { InvestReminder } from "@/components/invest-reminder";
 import { usePastEdit } from "@/components/past-edit";
-import { OverviewStrip } from "@/components/overview-strip";
 import { NotificationBell } from "@/components/notification-bell";
-import { YesterdayCard } from "@/components/yesterday-card";
 import { useLocalSearchParams } from "expo-router";
 import * as Clipboard from "expo-clipboard";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -43,7 +40,6 @@ function Notebook({ initialDate }: { initialDate?: string }) {
   const api = useNotebook(date);
   const online = useOnline();
   const pending = useIsMutating();
-  const [dailyOpen, setDailyOpen] = useState(false);
 
   const isToday = date === today;
   const isPast = date < today;
@@ -51,48 +47,49 @@ function Notebook({ initialDate }: { initialDate?: string }) {
   const active = day?.tasks.filter((t) => t.status !== "dropped") ?? [];
   const done = active.filter((t) => t.status === "done").length;
 
+  const [sheet, setSheet] = useState<null | "add" | "daily">(null);
+  const [mode, setMode] = useState<"task" | "log">("task");
+  const [text, setText] = useState("");
+  const canTask = !isPast || pastEdit;
+  const canLog = date <= today && (isToday || (isPast && pastEdit));
+  const submit = () => {
+    const t = text.trim();
+    if (!t || !day) return;
+    if (mode === "task" && canTask) api.addTask(t, day.tasks.length ? Math.max(...day.tasks.map((x) => x.sort_order)) + 1 : 0);
+    else if (mode === "log" && canLog) api.addEntry(t);
+    else return;
+    setText("");
+  };
+  const exportDay = () => {
+    if (!day) return;
+    const text = dayText(day);
+    Alert.alert("Export this day", formatDayVN(date), [
+      { text: "Copy as text", onPress: () => void Clipboard.setStringAsync(text).then(() => Alert.alert("Copied")) },
+      { text: "Share…", onPress: () => void Share.share({ message: text, title: formatDayVN(date) }) },
+      { text: "Cancel", style: "cancel" },
+    ]);
+  };
+
   return (
     <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: c.bg }}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-        <View style={[styles.header, { borderBottomColor: c.border }]}>
-          <NavButton c={c} label="‹" onPress={() => setDate(addDays(date, -1))} />
-          <Pressable style={{ flex: 1 }} onPress={() => setDate(today)}>
-            <Text style={[styles.date, { color: c.text }]} numberOfLines={1}>
-              {formatDayVN(date)}
-            </Text>
-            <Text style={{ color: c.subtle, fontSize: 12 }}>
-              {isToday ? "Today" : isPast ? (pastEdit ? "Past · editing unlocked · tap for today" : "Past · read only · tap for today") : "Upcoming · tap for today"}
-              {active.length > 0 ? ` · ${done}/${active.length} done` : ""}
-            </Text>
-          </Pressable>
-          <NavButton c={c} label="›" onPress={() => setDate(addDays(date, 1))} />
-          {day && (
-            <Pressable
-              onPress={() => {
-                const text = dayText(day);
-                Alert.alert("Export this day", formatDayVN(date), [
-                  { text: "Copy as text", onPress: () => void Clipboard.setStringAsync(text).then(() => Alert.alert("Copied")) },
-                  { text: "Share…", onPress: () => void Share.share({ message: text, title: formatDayVN(date) }) },
-                  { text: "Cancel", style: "cancel" },
-                ]);
-              }}
-              hitSlop={8}
-              accessibilityLabel="Export this day"
-              style={[styles.nav, { borderColor: c.border }]}
-            >
-              <Text style={{ color: c.text, fontSize: 16 }}>⇪</Text>
-            </Pressable>
-          )}
-          <NotificationBell c={c} onOpenDate={setDate} />
-          <Pressable
-            onPress={() => setDailyOpen((o) => !o)}
-            hitSlop={8}
-            accessibilityLabel="Daily tasks"
-            style={[styles.nav, { borderColor: dailyOpen ? c.primary : c.border, backgroundColor: dailyOpen ? c.muted : "transparent" }]}
-          >
-            <Text style={{ color: dailyOpen ? c.primary : c.text, fontSize: 18 }}>⟳</Text>
-          </Pressable>
-        </View>
+        <ScreenHeader
+          c={c}
+          title={isToday ? "Today" : formatDayVN(date)}
+          subtitle={
+            (isToday ? formatDayVN(date) : isPast ? (pastEdit ? "Past · editing unlocked" : "Past · read only") : "Upcoming") +
+            (active.length > 0 ? ` · ${done}/${active.length} done` : "") +
+            (isToday ? "" : " · tap for today")
+          }
+          onTitlePress={() => setDate(today)}
+          right={
+            <View style={{ flexDirection: "row", gap: 6 }}>
+              <NavButton c={c} label="‹" onPress={() => setDate(addDays(date, -1))} />
+              <NavButton c={c} label="›" onPress={() => setDate(addDays(date, 1))} />
+              <NotificationBell c={c} onOpenDate={setDate} />
+            </View>
+          }
+        />
 
         {(!online || pending > 0) && (
           <Text style={[styles.status, { backgroundColor: c.warnBg, color: c.warn }]}>
@@ -101,71 +98,83 @@ function Notebook({ initialDate }: { initialDate?: string }) {
           </Text>
         )}
 
+        {active.length > 0 && (
+          <View style={[styles.progress, { backgroundColor: c.muted }]}>
+            <View style={{ width: `${(done / active.length) * 100}%`, height: "100%", backgroundColor: c.primary }} />
+          </View>
+        )}
+
         <ScrollView
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
           refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} />}
         >
-          {isToday && <YesterdayCard c={c} onOpen={setDate} />}
-          {isToday && <OverviewStrip c={c} />}
-          {isToday && <IncomeReminder />}
-          {isToday && <InvestReminder />}
           <TaskSearch c={c} onPick={setDate} />
-
-          {dailyOpen && (
-            <View style={[styles.section, { backgroundColor: c.card, borderColor: c.primary }]}>
-              <View style={{ flexDirection: "row", alignItems: "center" }}>
-                <Text style={[styles.sectionTitle, { color: c.subtle, flex: 1 }]}>Daily tasks</Text>
-                <Pressable hitSlop={10} onPress={() => setDailyOpen(false)}>
-                  <Text style={{ color: c.subtle, fontSize: 16 }}>✕</Text>
-                </Pressable>
-              </View>
-              <Text style={{ color: c.subtle, fontSize: 12 }}>
-                Added to TODO automatically on the chosen days. Unfinished ones are not carried over.
-              </Text>
-              <DailyTasks c={c} />
-            </View>
-          )}
-
-          {active.length > 0 && (
-            <View style={[styles.progress, { backgroundColor: c.muted }]}>
-              <View style={{ width: `${(done / active.length) * 100}%`, height: "100%", backgroundColor: c.primary, borderRadius: 0 }} />
-            </View>
-          )}
 
           {error && !day && <Text style={{ color: c.danger }}>{error.message}</Text>}
           {isLoading && !day && <ActivityIndicator style={{ marginTop: 40 }} />}
 
           {day && (
             <>
-              <Section title="TODO" c={c}>
-                <TaskSection tasks={day.tasks} editable={!isPast || pastEdit} api={api} c={c} />
-              </Section>
+              <Group c={c} title="To do">
+                <TaskSection tasks={day.tasks} editable={canTask} api={api} c={c} />
+              </Group>
               {date <= today && (
-                <Section title="LOG" c={c}>
-                  <EntrySection entries={day.entries} editable={isToday || (isPast && pastEdit)} api={api} c={c} />
-                </Section>
+                <Group c={c} title="Log">
+                  <EntrySection entries={day.entries} editable={canLog} api={api} c={c} />
+                </Group>
               )}
               {date <= today && (
-                <Section title="REVIEW" c={c}>
-                  <ReviewSection key={`${date}:${day.log?.updated_at ?? ""}`} log={day.log} editable={isToday || (isPast && pastEdit)} api={api} c={c} />
-                </Section>
+                <Group c={c} title="Review">
+                  <ReviewSection key={`${date}:${day.log?.updated_at ?? ""}`} log={day.log} editable={canLog} api={api} c={c} />
+                </Group>
               )}
             </>
           )}
-
         </ScrollView>
+        <Fab c={c} label="Add task or log line" onPress={() => setSheet("add")} />
       </KeyboardAvoidingView>
-    </SafeAreaView>
-  );
-}
 
-function Section({ title, c, children }: { title: string; c: Colors; children: ReactNode }) {
-  return (
-    <View style={[styles.section, { backgroundColor: c.card, borderColor: c.border }]}>
-      <Text style={[styles.sectionTitle, { color: c.subtle }]}>{title}</Text>
-      {children}
-    </View>
+      <Sheet c={c} open={sheet === "add"} title={formatDayVN(date)} onClose={() => setSheet(null)} onReset={text ? () => setText("") : undefined}>
+        <Segments
+          c={c}
+          value={mode}
+          onChange={setMode}
+          options={[
+            { id: "task", label: "Task" },
+            ...(date <= today ? [{ id: "log" as const, label: "Log line" }] : []),
+          ]}
+        />
+        {(mode === "task" ? canTask : canLog) ? (
+          <View style={{ flexDirection: "row", gap: 8 }}>
+            <TextInput
+              value={text}
+              onChangeText={setText}
+              autoFocus
+              placeholder={mode === "task" ? "What needs doing?" : "What happened?"}
+              placeholderTextColor={c.subtle}
+              onSubmitEditing={submit}
+              submitBehavior="submit"
+              style={[styles.input, { borderColor: c.border, color: c.text }]}
+            />
+            <Pressable onPress={submit} style={[styles.addBtn, { backgroundColor: c.primary, opacity: text.trim() ? 1 : 0.5 }]}>
+              <Text style={{ color: c.onPrimary, fontWeight: "700" }}>Add</Text>
+            </Pressable>
+          </View>
+        ) : (
+          <Text style={{ color: c.subtle }}>This day is read only. Unlock past days in Me → Settings.</Text>
+        )}
+        <View>
+          <Row c={c} title="Daily tasks" sub="Tasks added automatically on chosen days" right={<Text style={{ color: c.subtle }}>›</Text>} onPress={() => setSheet("daily")} />
+          {day && <Row c={c} title="Export this day" sub="Copy or share as text" right={<Text style={{ color: c.subtle }}>›</Text>} onPress={exportDay} />}
+        </View>
+      </Sheet>
+
+      <Sheet c={c} open={sheet === "daily"} title="Daily tasks" onClose={() => setSheet(null)}>
+        <Text style={{ color: c.subtle, fontSize: 12 }}>Added to To do automatically on the chosen days. Unfinished ones are not carried over.</Text>
+        <DailyTasks c={c} />
+      </Sheet>
+    </SafeAreaView>
   );
 }
 
@@ -183,12 +192,10 @@ function NavButton({ c, label, onPress }: { c: Colors; label: string; onPress: (
 }
 
 const styles = StyleSheet.create({
-  header: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth },
-  date: { fontSize: 18, fontWeight: "700" },
-  nav: { width: 38, height: 38, borderRadius: 0, borderWidth: 1, alignItems: "center", justifyContent: "center" },
+  nav: { width: 36, height: 36, borderWidth: 1, alignItems: "center", justifyContent: "center" },
   status: { textAlign: "center", fontSize: 12, fontWeight: "600", paddingVertical: 6 },
-  content: { padding: 16, gap: 16, paddingBottom: 40 },
-  progress: { height: 6, borderRadius: 0, overflow: "hidden" },
-  section: { borderWidth: 1, borderRadius: 0, padding: 14, gap: 10 },
-  sectionTitle: { fontSize: 12, fontWeight: "700", textTransform: "uppercase", letterSpacing: 0.8 },
+  content: { padding: 20, gap: 22, paddingBottom: 110 },
+  progress: { height: 3, overflow: "hidden" },
+  input: { flex: 1, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15 },
+  addBtn: { paddingHorizontal: 18, justifyContent: "center" },
 });

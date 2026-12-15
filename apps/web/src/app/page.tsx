@@ -80,7 +80,7 @@ function Notebook() {
           </button>
         )}
 
-        <div className="flex w-full items-center gap-2 sm:w-auto">
+        <div className="ml-auto flex w-full items-center justify-end gap-2 sm:w-auto">
           <TaskSearch onPick={setDate} />
           <button
             type="button"

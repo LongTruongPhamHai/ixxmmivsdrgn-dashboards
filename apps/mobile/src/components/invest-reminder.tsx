@@ -26,7 +26,7 @@ export function InvestReminder({ link = true }: { link?: boolean }) {
       </Text>
       <View style={{ flexDirection: "row", gap: 14 }}>
         {link && (
-          <Pressable hitSlop={6} onPress={() => router.navigate("/invest" as Href)}>
+          <Pressable hitSlop={6} onPress={() => router.navigate("/money" as Href)}>
             <Text style={{ color: "#7c3aed", fontWeight: "700" }}>Open Invest →</Text>
           </Pressable>
         )}

@@ -18,7 +18,7 @@ import { queryClient } from "@/lib/query";
 import { supabase } from "@/lib/supabase";
 import { setDateFormatPref, setThemePref, useColors, useDateFormatPref, useThemePref, type Colors, type ThemePref } from "@/lib/theme";
 
-export default function ProfileScreen() {
+export default function ProfileScreen({ embedded }: { embedded?: boolean }) {
   const c = useColors();
   const { session } = useAuth();
   if (!session) return null;
@@ -29,12 +29,14 @@ export default function ProfileScreen() {
   };
 
   return (
-    <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: c.bg }}>
+    <SafeAreaView edges={embedded ? [] : ["top"]} style={{ flex: 1, backgroundColor: c.bg }}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <View>
-          <Text style={[styles.title, { color: c.text }]}>Profile</Text>
-          <Text style={{ color: c.subtle }}>{session.user.email}</Text>
-        </View>
+        {!embedded && (
+          <View>
+            <Text style={[styles.title, { color: c.text }]}>Profile</Text>
+            <Text style={{ color: c.subtle }}>{session.user.email}</Text>
+          </View>
+        )}
 
         <Card c={c} title="Password">
           <PasswordForm c={c} />
@@ -236,7 +238,7 @@ function ThemePicker({ c }: { c: Colors }) {
 const styles = StyleSheet.create({
   content: { padding: 16, gap: 16, paddingBottom: 40 },
   title: { fontSize: 22, fontWeight: "700" },
-  card: { borderWidth: 1, borderRadius: 0, padding: 14, gap: 10 },
+  card: { borderTopWidth: 1.5, paddingTop: 12, paddingBottom: 6, gap: 10 },
   cardTitle: { fontSize: 12, fontWeight: "700", textTransform: "uppercase", letterSpacing: 0.8 },
   input: { borderWidth: 1, borderRadius: 0, paddingHorizontal: 14, paddingVertical: 10, fontSize: 16 },
   pin: { letterSpacing: 6 },

@@ -196,7 +196,7 @@ export function TaskList({ date, tasks, editable, onTasksChange, onError }: Prop
                 {done && <Check className="ui-pop h-3.5 w-3.5" />}
               </button>
 
-              <div className="min-w-[min(12rem,100%)] flex-1">
+              <div className="flex min-w-[min(12rem,100%)] flex-1 flex-wrap items-center gap-x-2 gap-y-1">
                 {editingId === task.id ? (
                   <input
                     autoFocus
@@ -214,7 +214,7 @@ export function TaskList({ date, tasks, editable, onTasksChange, onError }: Prop
                       setEditTitle(task.title);
                     }}
                     className={cn(
-                      "block truncate text-sm transition-colors",
+                      "min-w-0 truncate text-sm transition-colors",
                       editable && "cursor-text",
                       (done || dropped) && "text-muted-foreground line-through",
                       moved && "text-muted-foreground",
@@ -223,33 +223,32 @@ export function TaskList({ date, tasks, editable, onTasksChange, onError }: Prop
                     <InlineMarkdown text={task.title} />
                   </span>
                 )}
+                {moved && (
+                  <span
+                    title={`Not done here, carried to ${shortDay(task.carried_to!)}`}
+                    className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold text-muted-foreground"
+                  >
+                    → moved to {shortDay(task.carried_to!)}
+                  </span>
+                )}
+                {carried > 0 && (
+                  <span
+                    title={`First planned on ${shortDay(task.original_date)}, ${carried} days late`}
+                    className="shrink-0 rounded-full bg-amber-500/10 px-2 py-0.5 text-[11px] font-semibold text-amber-600 dark:text-amber-400"
+                  >
+                    ↻ from {shortDay(task.original_date)} · {carried}d late
+                  </span>
+                )}
+                {task.due_date && !done && !dropped && <DueBadge due={task.due_date} />}
+                {task.recurring_id && (
+                  <span title="Daily task" className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">
+                    daily
+                  </span>
+                )}
+                {task.status === "doing" && (
+                  <span className="shrink-0 text-[11px] font-semibold text-primary">Doing</span>
+                )}
               </div>
-
-              {moved && (
-                <span
-                  title={`Not done here, carried to ${shortDay(task.carried_to!)}`}
-                  className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold text-muted-foreground"
-                >
-                  → moved to {shortDay(task.carried_to!)}
-                </span>
-              )}
-              {carried > 0 && (
-                <span
-                  title={`First planned on ${shortDay(task.original_date)}, ${carried} days late`}
-                  className="shrink-0 rounded-full bg-amber-500/10 px-2 py-0.5 text-[11px] font-semibold text-amber-600 dark:text-amber-400"
-                >
-                  ↻ from {shortDay(task.original_date)} · {carried}d late
-                </span>
-              )}
-              {task.due_date && !done && !dropped && <DueBadge due={task.due_date} />}
-              {task.recurring_id && (
-                <span title="Daily task" className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">
-                  daily
-                </span>
-              )}
-              {task.status === "doing" && (
-                <span className="shrink-0 text-[11px] font-semibold text-primary">Doing</span>
-              )}
 
               <button
                 type="button"

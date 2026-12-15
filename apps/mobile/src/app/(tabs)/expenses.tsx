@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Alert, RefreshControl, ScrollView, type ScrollViewInstance, StyleSheet, Text, TextInput, View } from "react-native";
+import { useEffect, useMemo, useState } from "react";
+import { Alert, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Pressable } from "@/components/ui/pressable";
 import { IncomeReminder } from "@/components/income-reminder";
 import { SelectBar, SelectBox, useSelection } from "@/components/ui/select";
@@ -19,6 +19,7 @@ import {
   moneyStats,
   typeStats,
   getFixedSuggestions,
+  skipFixedSuggestion,
   parsePayday,
   groupDigits,
   paydayLabel,
@@ -46,17 +47,22 @@ import {
 import { queryClient } from "@/lib/query";
 import { supabase } from "@/lib/supabase";
 import { useColors, type Colors } from "@/lib/theme";
+import { Fab, Sheet } from "@/components/ui/layout";
 
 const GREEN = "#059669";
 const RED = "#e11d48";
 
 const refreshMoney = () => queryClient.invalidateQueries({ queryKey: ["money"] });
 
-export default function ExpensesScreen() {
+/** `embedded`: shown inside the Money tab, which draws the page title. */
+export default function ExpensesScreen({ embedded }: { embedded?: boolean }) {
   const c = useColors();
   const [month, setMonth] = useState(() => todayVN().slice(0, 7));
   const [editing, setEditing] = useState<Transaction | null>(null);
   const [showSettings, setShowSettings] = useState(false);
+  const [formOpen, setFormOpen] = useState(false);
+  const [formKey, setFormKey] = useState(0);
+  const closeForm = () => (setFormOpen(false), setEditing(null));
 
   const meta = useQuery({
     queryKey: ["money", "meta"],
@@ -88,12 +94,6 @@ export default function ExpensesScreen() {
   const err = meta.error ?? txq.error;
 
   const sel = useSelection();
-  // Bấm sửa một khoản: cuộn lên form sửa
-  const scrollRef = useRef<ScrollViewInstance>(null);
-  const formY = useRef(0);
-  useEffect(() => {
-    if (editing) scrollRef.current?.scrollTo({ y: Math.max(0, formY.current - 12), animated: true });
-  }, [editing]);
   const remove = (t: Transaction) =>
     Alert.alert("Delete transaction?", `${formatVND(t.amount)}${t.note ? ` · ${t.note}` : ""}`, [
       { text: "Cancel", style: "cancel" },
@@ -105,9 +105,9 @@ export default function ExpensesScreen() {
     ]);
 
   return (
-    <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: c.bg }}>
+    <SafeAreaView edges={embedded ? [] : ["top"]} style={{ flex: 1, backgroundColor: c.bg }}>
       <View style={[styles.header, { borderBottomColor: c.border }]}>
-        <Text style={[styles.title, { color: c.text, flex: 1 }]}>Expenses</Text>
+        <Text style={[styles.title, { color: c.text, flex: 1 }]}>{embedded ? "" : "Expenses"}</Text>
         <Pressable onPress={() => setMonth(shiftMonth(month, -1))} hitSlop={8}>
           <Text style={[styles.arrow, { color: c.text }]}>‹</Text>
         </Pressable>
@@ -118,7 +118,7 @@ export default function ExpensesScreen() {
       </View>
 
       <ScrollView
-        ref={scrollRef}
+        
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={txq.isRefetching} onRefresh={() => void refreshMoney()} />}
@@ -139,20 +139,26 @@ export default function ExpensesScreen() {
           day={month === todayVN().slice(0, 7) ? todayVN() : monthRange(month).from}
         />
 
-        <View onLayout={(e) => (formY.current = e.nativeEvent.layout.y)}>
+        <Sheet
+          c={c}
+          open={formOpen || !!editing}
+          title={editing?.id ? "Edit transaction" : "New transaction"}
+          onClose={closeForm}
+          onReset={editing?.id ? undefined : () => setFormKey((k) => k + 1)}
+        >
         <TxForm
-          key={editing?.id ?? "new"}
+          key={`${editing?.id ?? "new"}-${formKey}`}
           c={c}
           cats={cats}
           editing={editing}
           defaultDay={month === todayVN().slice(0, 7) ? todayVN() : monthRange(month).from}
           onDone={() => {
-            setEditing(null);
+            closeForm();
             void refreshMoney();
           }}
-          onCancel={() => setEditing(null)}
+          onCancel={closeForm}
         />
-        </View>
+        </Sheet>
 
         <View style={[styles.card, { backgroundColor: c.card, borderColor: c.border }]}>
           <View style={styles.row}>
@@ -236,6 +242,7 @@ export default function ExpensesScreen() {
         </Pressable>
         {showSettings && <Settings c={c} cats={cats} budgets={budgets} />}
       </ScrollView>
+      <Fab c={c} label="New transaction" onPress={() => setFormOpen(true)} />
     </SafeAreaView>
   );
 }
@@ -494,6 +501,13 @@ function FixedSuggestions({ c, month, catById, day }: { c: Colors; month: string
             <Pressable onPress={() => void log(t)} style={[styles.small, { backgroundColor: c.primary, borderColor: c.primary }]}>
               <Text style={{ color: c.onPrimary, fontWeight: "700" }}>Log</Text>
             </Pressable>
+            <Pressable
+              accessibilityLabel="Skip this month"
+              onPress={() => void skipFixedSuggestion(supabase, month, t).then(refreshMoney, (e: unknown) => Alert.alert("Error", errorMessage(e)))}
+              style={[styles.small, { borderColor: c.border }]}
+            >
+              <Text style={{ color: c.subtle, fontWeight: "600" }}>Skip</Text>
+            </Pressable>
           </View>
         );
       })}
@@ -626,10 +640,10 @@ const styles = StyleSheet.create({
   header: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth },
   title: { fontSize: 22, fontWeight: "800" },
   arrow: { fontSize: 26, paddingHorizontal: 6 },
-  content: { padding: 16, gap: 14, paddingBottom: 40 },
+  content: { padding: 16, gap: 14, paddingBottom: 100 },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
-  stat: { flexBasis: "47%", flexGrow: 1, borderWidth: 1, borderRadius: 0, padding: 12, gap: 2 },
-  card: { borderWidth: 1, borderRadius: 0, padding: 14, gap: 10 },
+  stat: { flexBasis: "47%", flexGrow: 1, borderTopWidth: 1.5, paddingTop: 10, paddingBottom: 4, gap: 2 },
+  card: { borderTopWidth: 1.5, paddingTop: 12, paddingBottom: 6, gap: 10 },
   cardTitle: { fontSize: 12, fontWeight: "700", textTransform: "uppercase", letterSpacing: 0.8 },
   row: { flexDirection: "row", alignItems: "center", gap: 8 },
   bar: { height: 6, borderRadius: 0, overflow: "hidden" },

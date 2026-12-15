@@ -168,7 +168,7 @@ export async function getGoalTasks(sb: SupabaseClient): Promise<GoalTask[]> {
 /** Tìm task để gắn (bản mới nhất mỗi chuỗi, mới trước). */
 export async function searchTasksToLink(sb: SupabaseClient, q: string): Promise<GoalTask[]> {
   let query = sb.from("tasks").select(TASK_COLS).is("deleted_at", null).is("carried_to", null).order("planned_for", { ascending: false }).limit(30);
-  if (q.trim()) query = query.ilike("title", `%${q.trim().replace(/[%_]/g, "\\$&")}%`);
+  for (const w of q.trim().split(/\s+/).filter(Boolean).slice(0, 8)) query = query.ilike("title", `%${w.replace(/[%_]/g, "\\$&")}%`);
   const { data, error } = await query;
   if (error) throw error;
   return data as GoalTask[];

@@ -235,6 +235,14 @@ export function typeStats(txs: Transaction[]) {
   return { rows, income, expense, balance: income - expense };
 }
 
+const fixedKey = (t: Pick<Transaction, "kind" | "category_id" | "note">) => `${t.kind}|${t.category_id ?? ""}|${t.note.trim().toLowerCase()}`;
+
+/** Bỏ qua một gợi ý khoản cố định trong tháng `month` (yyyy-mm), vd lương tháng trước không cần ghi lại. */
+export async function skipFixedSuggestion(sb: SupabaseClient, month: string, t: Pick<Transaction, "kind" | "category_id" | "note">) {
+  const { error } = await sb.from("fixed_skips").upsert({ month, key: fixedKey(t) });
+  if (error) throw error;
+}
+
 /**
  * Gợi ý khoản cố định: các khoản Fixed của tháng trước mà tháng này chưa ghi
  * (so theo thu/chi + danh mục + ghi chú).
@@ -242,12 +250,15 @@ export function typeStats(txs: Transaction[]) {
 export async function getFixedSuggestions(sb: SupabaseClient, month: string): Promise<Transaction[]> {
   const prev = monthRange(shiftMonth(month, -1));
   const cur = monthRange(month);
-  const [last, now] = await Promise.all([
+  const [last, now, skips] = await Promise.all([
     sb.from("transactions").select("*").is("deleted_at", null).eq("type", "fixed").gte("spent_on", prev.from).lte("spent_on", prev.to).order("spent_on"),
     sb.from("transactions").select("*").is("deleted_at", null).eq("type", "fixed").gte("spent_on", cur.from).lte("spent_on", cur.to),
+    sb.from("fixed_skips").select("key").eq("month", month),
   ]);
-  const key = (t: Transaction) => `${t.kind}|${t.category_id ?? ""}|${t.note.trim().toLowerCase()}`;
-  const have = new Set((unwrap(now) as Transaction[]).map(key));
+  const key = fixedKey;
+  // Bảng fixed_skips chưa có (chưa chạy migration) thì coi như không bỏ qua gì.
+  const skipped = skips.error ? [] : (skips.data as { key: string }[]).map((r) => r.key);
+  const have = new Set([...(unwrap(now) as Transaction[]).map(key), ...skipped]);
   const seen = new Set<string>();
   return (unwrap(last) as Transaction[]).filter((t) => {
     const k = key(t);

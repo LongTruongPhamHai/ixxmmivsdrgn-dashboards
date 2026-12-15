@@ -23,7 +23,7 @@ type Range = (typeof RANGES)[number]["days"];
 
 const openDay = (date: string) => router.navigate({ pathname: "/", params: { date } });
 
-export default function SummaryScreen() {
+export default function SummaryScreen({ embedded, top }: { embedded?: boolean; top?: ReactNode }) {
   const c = useColors();
   const [range, setRange] = useState<Range>(7);
   const { data, error, isLoading, isRefetching, refetch } = useQuery({
@@ -32,10 +32,10 @@ export default function SummaryScreen() {
   });
 
   return (
-    <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: c.bg }}>
+    <SafeAreaView edges={embedded ? [] : ["top"]} style={{ flex: 1, backgroundColor: c.bg }}>
       <View style={[styles.header, { borderBottomColor: c.border }]}>
         <View style={{ flex: 1 }}>
-          <Text style={[styles.title, { color: c.text }]}>Summary</Text>
+          {!embedded && <Text style={[styles.title, { color: c.text }]}>Summary</Text>}
           {data && (
             <Text style={{ color: c.subtle, fontSize: 12 }}>
               {formatDayVN(data.from)} → {formatDayVN(data.to)}
@@ -61,6 +61,7 @@ export default function SummaryScreen() {
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} />}
       >
+        {top}
         {error && !data && <Text style={{ color: c.danger }}>{error.message}</Text>}
         {isLoading && <ActivityIndicator style={{ marginTop: 40 }} />}
         {data && <Body key={range} data={data} range={range} c={c} />}
@@ -214,8 +215,8 @@ const styles = StyleSheet.create({
   segBtn: { paddingHorizontal: 8, paddingVertical: 5, borderRadius: 0 },
   content: { padding: 16, gap: 16, paddingBottom: 40 },
   stats: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  stat: { flexGrow: 1, flexBasis: "30%", borderWidth: 1, borderRadius: 0, padding: 12 },
-  card: { borderWidth: 1, borderRadius: 0, padding: 14, gap: 10 },
+  stat: { flexGrow: 1, flexBasis: "30%", borderTopWidth: 1.5, paddingTop: 10, paddingBottom: 4 },
+  card: { borderTopWidth: 1.5, paddingTop: 12, paddingBottom: 6, gap: 10 },
   cardTitle: { fontSize: 12, fontWeight: "700", textTransform: "uppercase", letterSpacing: 0.8 },
   chart: { height: 140, flexDirection: "row", alignItems: "flex-end", gap: 3 },
   barSlot: { flex: 1, height: "100%", justifyContent: "flex-end" },

@@ -23,6 +23,7 @@ import { InvestReminder } from "@/components/invest-reminder";
 import { PriceHistory } from "@/components/price-history";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
+import { DateInput } from "@/components/ui/date-input";
 import { useScrollIntoView } from "@/lib/use-scroll-into-view";
 
 export default function InvestPage() {
@@ -312,7 +313,7 @@ function InvestForm({ item, onSave, onCancel }: { item: Investment | null; onSav
           <input value={rate} onChange={(e) => setRate(e.target.value)} placeholder="Rate %/year" className={cn(input, "w-32")} />
           <input value={term} onChange={(e) => setTerm(e.target.value)} placeholder="Term (months)" className={cn(input, "w-36")} />
           <span className="text-xs text-muted-foreground">from</span>
-          <input type="date" value={start} onChange={(e) => setStart(e.target.value)} className={input} />
+          <DateInput  value={start} onChange={(v) => setStart(v)} className={input} />
         </div>
       ) : (
         <div className="flex flex-wrap gap-2">

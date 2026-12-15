@@ -18,7 +18,7 @@ export function IncomeReminder({ link = true }: { link?: boolean }) {
   return (
     <Pressable
       disabled={!link}
-      onPress={() => router.navigate("/expenses" as Href)}
+      onPress={() => router.navigate("/money" as Href)}
       style={{ borderWidth: 1, borderColor: "#10b98155", backgroundColor: "#10b9811a", borderRadius: 0, paddingHorizontal: 12, paddingVertical: 10 }}
     >
       <Text style={{ color: "#059669", fontSize: 14 }}>

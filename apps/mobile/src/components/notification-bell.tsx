@@ -8,7 +8,7 @@ import { supabase } from "@/lib/supabase";
 import type { Colors } from "@/lib/theme";
 
 /** Chuông thông báo (đầu màn Today): số chưa đọc + thẻ danh sách. */
-export function NotificationBell({ c, onOpenDate }: { c: Colors; onOpenDate: (d: string) => void }) {
+export function NotificationBell({ c, onOpenDate }: { c: Colors; onOpenDate?: (d: string) => void }) {
   const q = useQuery({
     queryKey: ["notices"],
     queryFn: () => getNotices(supabase, globalThis.localStorage?.getItem("invest-reviewed") ?? null),
@@ -29,8 +29,11 @@ export function NotificationBell({ c, onOpenDate }: { c: Colors; onOpenDate: (d:
     mark([n.id]);
     setOpen(false);
     const m = /date=(\d{4}-\d{2}-\d{2})/.exec(n.href);
-    if (m) onOpenDate(m[1]);
-    else if (n.href !== "/") router.navigate(n.href as Href);
+    if (m && onOpenDate) onOpenDate(m[1]);
+    else if (m) router.navigate(`/?date=${m[1]}` as Href);
+    // Expenses / Invest giờ nằm trong tab Money
+    else if (n.href === "/expenses" || n.href === "/invest") router.navigate("/money" as Href);
+    else router.navigate(n.href as Href);
   };
   const tone = (n: AppNotice) => (n.tone === "danger" ? c.danger : n.tone === "warn" ? c.warn : c.text);
 

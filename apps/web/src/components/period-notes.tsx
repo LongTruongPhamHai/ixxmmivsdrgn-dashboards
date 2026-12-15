@@ -16,6 +16,7 @@ import { Markdown } from "@/components/markdown";
 import { MdToolbar, handleMdKeys } from "@/components/md-toolbar";
 import { supabase } from "@/lib/supabase";
 import { useScrollIntoView } from "@/lib/use-scroll-into-view";
+import { DateInput } from "@/components/ui/date-input";
 import { SelectBar, SelectBox, useSelection } from "@/components/select-bar";
 
 const KIND_LABEL = { week: "Week", month: "Month", period: "Period" } as const;
@@ -185,19 +186,17 @@ function NoteEditor({
         className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm font-semibold"
       />
       <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-        <input
-          type="date"
+        <DateInput
+          
           value={d.period_start}
-          onChange={(e) => setD({ ...d, period_start: e.target.value })}
-          className="rounded-lg border border-border bg-background px-2 py-1"
-        />
+          onChange={(v) => setD({ ...d, period_start: v })}
+          className="rounded-lg border border-border bg-background px-2 py-1" />
         →
-        <input
-          type="date"
+        <DateInput
+          
           value={d.period_end}
-          onChange={(e) => setD({ ...d, period_end: e.target.value })}
-          className="rounded-lg border border-border bg-background px-2 py-1"
-        />
+          onChange={(v) => setD({ ...d, period_end: v })}
+          className="rounded-lg border border-border bg-background px-2 py-1" />
       </div>
       <MdToolbar target={area} onChange={setBody} />
       <textarea

@@ -45,7 +45,7 @@ export function TaskSearch({ onPick }: { onPick: (date: DateString) => void }) {
   const showPanel = open && !!q.trim() && (results !== null || !!error);
 
   return (
-    <div ref={box} className="relative w-full sm:w-72">
+    <div ref={box} className="relative min-w-0 flex-1 sm:w-80 sm:flex-none">
       <label className="flex items-center gap-2 rounded-lg border border-border bg-background px-3 py-1.5 focus-within:border-primary">
         <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
         <input
@@ -56,6 +56,7 @@ export function TaskSearch({ onPick }: { onPick: (date: DateString) => void }) {
           }}
           onFocus={() => setOpen(true)}
           onKeyDown={(e) => e.key === "Escape" && setOpen(false)}
+          data-noclear="1"
           placeholder="Search tasks…"
           className="min-w-0 flex-1 bg-transparent text-sm outline-none"
         />
@@ -67,7 +68,7 @@ export function TaskSearch({ onPick }: { onPick: (date: DateString) => void }) {
       </label>
 
       {showPanel && (
-        <div className="ui-pop absolute right-0 z-30 mt-1 max-h-96 w-[min(28rem,calc(100vw-1.5rem))] overflow-y-auto overflow-x-hidden border-2 border-foreground bg-popover">
+        <div className="ui-pop absolute inset-x-0 z-30 mt-1 max-h-96 min-w-0 overflow-y-auto overflow-x-hidden border-2 border-foreground bg-popover">
           {error && <p className="p-3 text-sm text-destructive">{error}</p>}
           {results?.length === 0 && <p className="p-3 text-sm text-muted-foreground">No tasks found.</p>}
           {results?.map((t) => {

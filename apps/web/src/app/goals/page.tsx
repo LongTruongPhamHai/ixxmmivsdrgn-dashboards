@@ -38,6 +38,7 @@ import { AppShell } from "@/components/app-shell";
 import { SelectBar, SelectBox, useSelection, type Selection } from "@/components/select-bar";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
+import { DateInput } from "@/components/ui/date-input";
 import { useScrollIntoView } from "@/lib/use-scroll-into-view";
 
 export default function GoalsPage() {
@@ -240,7 +241,7 @@ function GoalForm({ goal, groups, onSave, onCancel }: { goal: Goal | null; group
           title="Estimated years to reach it (optional): 3 or 3-5"
           className={cn(input, "w-32", !yrs && "border-rose-500")}
         />
-        <input type="date" value={target} onChange={(e) => setTarget(e.target.value)} title="Target date (optional)" className={input} />
+        <DateInput clearable value={target} onChange={(v) => setTarget(v)} title="Target date (optional)" className={input} />
       </div>
       <textarea
         value={notes}
@@ -291,6 +292,15 @@ function GoalForm({ goal, groups, onSave, onCancel }: { goal: Goal | null; group
         <button type="submit" className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90">
           {goal ? "Save" : "Add goal"}
         </button>
+        {!goal && (
+          <button
+            type="button"
+            onClick={() => (setTitle(""), setTarget(""), setYears(""), setNotes(""), setTrack(false))}
+            className="rounded-lg border border-border px-4 py-2 text-sm text-muted-foreground hover:bg-muted"
+          >
+            Reset
+          </button>
+        )}
         {(
           <button type="button" onClick={onCancel} className="rounded-lg border border-border px-4 py-2 text-sm hover:bg-muted">
             Cancel

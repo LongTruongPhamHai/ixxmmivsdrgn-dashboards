@@ -68,12 +68,9 @@ export async function getSummary(sb: SupabaseClient, dayCount: number): Promise<
   // Mốc thời gian bắt đầu ngày `from` theo giờ VN (UTC+7, không đổi giờ mùa hè).
   const fromTs = `${from}T00:00:00+07:00`;
 
-  const [tasks, completed, logs, entries, carried] = await Promise.all([
+  const [tasks, logs, entries, carried] = await Promise.all([
     fetchAll((a, b) =>
       sb.from("tasks").select("planned_for, status").is("deleted_at", null).gte("planned_for", from).lte("planned_for", to).order("id").range(a, b),
-    ),
-    fetchAll((a, b) =>
-      sb.from("tasks").select("completed_at").is("deleted_at", null).eq("status", "done").gte("completed_at", fromTs).order("id").range(a, b),
     ),
     fetchAll((a, b) =>
       sb
@@ -103,11 +100,10 @@ export async function getSummary(sb: SupabaseClient, dayCount: number): Promise<
 
   for (const t of unwrap(tasks) as { planned_for: DateString; status: string }[]) {
     const s = byDate.get(t.planned_for);
-    if (s && t.status !== "dropped") s.planned++;
-  }
-  for (const t of unwrap(completed) as { completed_at: string }[]) {
-    const s = byDate.get(toDateVN(new Date(t.completed_at)));
-    if (s) s.done++;
+    // Đếm theo ngày của task (giống trang Today), không theo lúc bấm xong.
+    if (!s || t.status === "dropped") continue;
+    s.planned++;
+    if (t.status === "done") s.done++;
   }
   for (const e of unwrap(entries) as { logged_at: string }[]) {
     const s = byDate.get(toDateVN(new Date(e.logged_at)));

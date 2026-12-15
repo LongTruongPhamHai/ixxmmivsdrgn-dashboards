@@ -31,7 +31,7 @@ const refresh = () => queryClient.invalidateQueries({ queryKey: ["investments"] 
 const signed = (n: number) => (n > 0 ? "+" : n < 0 ? "−" : "") + formatVND(Math.abs(n));
 const num = (n: number | null | undefined) => (n == null ? "" : String(n));
 
-export default function InvestScreen() {
+export default function InvestScreen({ embedded }: { embedded?: boolean }) {
   const c = useColors();
   const q = useQuery({ queryKey: ["investments"], queryFn: () => getInvestments(supabase) });
   const list = q.data ?? [];
@@ -106,10 +106,12 @@ export default function InvestScreen() {
   };
 
   return (
-    <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: c.bg }}>
-      <View style={[styles.header, { borderBottomColor: c.border }]}>
-        <Text style={[styles.title, { color: c.text }]}>Investments</Text>
-      </View>
+    <SafeAreaView edges={embedded ? [] : ["top"]} style={{ flex: 1, backgroundColor: c.bg }}>
+      {!embedded && (
+        <View style={[styles.header, { borderBottomColor: c.border }]}>
+          <Text style={[styles.title, { color: c.text }]}>Investments</Text>
+        </View>
+      )}
       <ScrollView ref={scrollRef} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={q.isRefetching} onRefresh={() => void q.refetch()} />}>
         <InvestReminder link={false} />
         <View style={[styles.card, { borderColor: c.border, backgroundColor: c.card }]}>
@@ -279,7 +281,7 @@ const styles = StyleSheet.create({
   header: { paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth },
   title: { fontSize: 22, fontWeight: "800" },
   content: { padding: 16, gap: 14, paddingBottom: 40 },
-  card: { borderWidth: 1, borderRadius: 0, padding: 14, gap: 10 },
+  card: { borderTopWidth: 1.5, paddingTop: 12, paddingBottom: 6, gap: 10 },
   cardTitle: { fontSize: 12, fontWeight: "700", textTransform: "uppercase", letterSpacing: 0.8 },
   item: { borderWidth: 1, borderRadius: 0, padding: 10, gap: 4 },
   row: { flexDirection: "row", alignItems: "center", gap: 8 },

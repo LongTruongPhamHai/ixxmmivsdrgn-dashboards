@@ -17,18 +17,18 @@ export function OverviewStrip({ c }: { c: Colors }) {
   const sign = (n: number) => (n >= 0 ? green : c.danger);
   const tiles = o
     ? [
-        { href: "/expenses", label: "INCOME · MONTH", value: shortVND(o.month.income) },
-        { href: "/expenses", label: "SPENT · MONTH", value: shortVND(o.month.expense), color: o.month.budget && o.month.expense > o.month.budget ? c.danger : undefined },
-        { href: "/expenses", label: "LEFT · MONTH", value: shortVND(o.month.balance), color: sign(o.month.balance) },
-        { href: "/expenses", label: "CASH SAVED", value: shortVND(o.cash) },
+        { href: "/money", label: "INCOME · MONTH", value: shortVND(o.month.income) },
+        { href: "/money", label: "SPENT · MONTH", value: shortVND(o.month.expense), color: o.month.budget && o.month.expense > o.month.budget ? c.danger : undefined },
+        { href: "/money", label: "LEFT · MONTH", value: shortVND(o.month.balance), color: sign(o.month.balance) },
+        { href: "/money", label: "CASH SAVED", value: shortVND(o.cash) },
         {
-          href: "/invest",
+          href: "/money",
           label: "INVESTMENTS",
           value: shortVND(o.invest.value),
           sub: o.invest.count ? `${o.invest.pnl >= 0 ? "+" : ""}${shortVND(o.invest.pnl)} (${o.invest.pct.toFixed(1)}%)` : "none yet",
           subColor: o.invest.count ? sign(o.invest.pnl) : undefined,
         },
-        { href: "/summary", label: "TOTAL ASSETS", value: shortVND(o.total), sub: "cash + investments", strong: true },
+        { href: "/me", label: "TOTAL ASSETS", value: shortVND(o.total), sub: "cash + investments", strong: true },
       ]
     : [];
 
