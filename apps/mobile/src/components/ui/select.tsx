@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { errorMessage } from "@notebook/shared";
 import { Alert, Text, View, type ViewStyle } from "react-native";
 import { Pressable } from "@/components/ui/pressable";
 import type { Colors } from "@/lib/theme";
@@ -22,7 +23,7 @@ export type Selection = ReturnType<typeof useSelection>;
 const chip = (c: Colors, danger?: boolean): ViewStyle => ({
   borderWidth: 1,
   borderColor: danger ? c.danger : c.border,
-  borderRadius: 8,
+  borderRadius: 0,
   paddingHorizontal: 10,
   paddingVertical: 5,
 });
@@ -71,7 +72,7 @@ export function SelectBar({
                   await onDelete([...sel.ids]);
                   sel.stop();
                 } catch (e) {
-                  Alert.alert("Error", e instanceof Error ? e.message : String(e));
+                  Alert.alert("Error", errorMessage(e));
                 }
               },
             },
@@ -99,7 +100,7 @@ export function SelectBox({ c, sel, id }: { c: Colors; sel: Selection; id: strin
       style={{
         width: 22,
         height: 22,
-        borderRadius: 6,
+        borderRadius: 0,
         borderWidth: 2,
         borderColor: on ? c.primary : c.subtle,
         backgroundColor: on ? c.primary : "transparent",

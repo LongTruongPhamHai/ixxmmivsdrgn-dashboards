@@ -10,8 +10,8 @@
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-sans);
-  --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-sans);
+  --font-mono: var(--font-plex-mono);
+  --font-heading: var(--font-serif);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -289,3 +289,181 @@
     transition-duration: 1ms !important;
   }
 }
+
+@layer base {
+  /* Mọi nút / link / ô chọn: con trỏ bàn tay; nút bị khoá: con trỏ cấm */
+  button, a[href], select, summary, label:has(> input[type="checkbox"]), input[type="checkbox"], input[type="radio"], input[type="range"], input[type="date"], input[type="file"], [role="button"] {
+    cursor: pointer;
+  }
+  button:disabled, [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+}
+
+/* =====================================================================
+   Ngôn ngữ thiết kế: tối giản kiểu báo in.
+   Giấy + mực, tương phản cao, không bo góc, không bóng; khung thẻ thay bằng
+   đường kẻ ngang; một màu nhấn duy nhất (đỏ son); tiêu đề serif, số đơn cách.
+   ===================================================================== */
+:root {
+  --background: oklch(0.975 0.006 85);
+  --foreground: oklch(0.17 0.005 60);
+  --card: var(--background);
+  --card-foreground: var(--foreground);
+  --popover: oklch(0.99 0.004 85);
+  --popover-foreground: var(--foreground);
+  --primary: oklch(0.56 0.2 32);
+  --primary-foreground: oklch(0.99 0 0);
+  --secondary: oklch(0.93 0.006 85);
+  --secondary-foreground: var(--foreground);
+  --muted: oklch(0.93 0.006 85);
+  --muted-foreground: oklch(0.45 0.005 60);
+  --accent: oklch(0.93 0.006 85);
+  --accent-foreground: var(--foreground);
+  --border: oklch(0.17 0.005 60 / 16%);
+  --input: oklch(0.17 0.005 60 / 35%);
+  --ring: oklch(0.56 0.2 32);
+  --radius: 0rem;
+}
+.dark {
+  --background: oklch(0.155 0.003 60);
+  --foreground: oklch(0.95 0.006 85);
+  --card: var(--background);
+  --card-foreground: var(--foreground);
+  --popover: oklch(0.2 0.004 60);
+  --popover-foreground: var(--foreground);
+  --primary: oklch(0.68 0.19 35);
+  --primary-foreground: oklch(0.155 0.003 60);
+  --secondary: oklch(0.23 0.004 60);
+  --secondary-foreground: var(--foreground);
+  --muted: oklch(0.23 0.004 60);
+  --muted-foreground: oklch(0.68 0.006 85);
+  --accent: oklch(0.23 0.004 60);
+  --accent-foreground: var(--foreground);
+  --border: oklch(0.95 0.006 85 / 16%);
+  --input: oklch(0.95 0.006 85 / 32%);
+  --ring: oklch(0.68 0.19 35);
+}
+/* Các giao diện tối màu: cùng nền mực, chỉ đổi màu nhấn */
+.theme-dark-blue, .theme-dark-emerald, .theme-dark-purple {
+  --background: oklch(0.155 0.003 60);
+  --card: var(--background);
+  --popover: oklch(0.2 0.004 60);
+  --secondary: oklch(0.23 0.004 60);
+  --muted: oklch(0.23 0.004 60);
+  --accent: oklch(0.23 0.004 60);
+  --foreground: oklch(0.95 0.006 85);
+  --muted-foreground: oklch(0.68 0.006 85);
+  --border: oklch(0.95 0.006 85 / 16%);
+  --input: oklch(0.95 0.006 85 / 32%);
+}
+.theme-dark-blue { --primary: oklch(0.7 0.14 245); --ring: oklch(0.7 0.14 245); }
+.theme-dark-emerald { --primary: oklch(0.72 0.15 155); --ring: oklch(0.72 0.15 155); }
+.theme-dark-purple { --primary: oklch(0.7 0.16 300); --ring: oklch(0.7 0.16 300); }
+
+@layer base {
+  body { font-feature-settings: "ss01"; letter-spacing: 0.005em; }
+
+  /* Tiêu đề trang: serif đậm, lớn, như tít báo */
+  main h1 {
+    font-family: var(--font-serif), Georgia, serif;
+    font-weight: 900;
+    font-size: clamp(1.75rem, 3.2vw, 2.4rem);
+    line-height: 1.05;
+    letter-spacing: -0.015em;
+  }
+  /* Tiêu đề mục: chữ in hoa nhỏ, giãn chữ */
+  main h2, main h3 {
+    letter-spacing: 0.14em;
+  }
+
+  /* Thẻ → khối báo: bỏ khung + nền, chỉ giữ đường kẻ đậm phía trên */
+  main .rounded-2xl.border,
+  main section.border.bg-card {
+    border-width: 2px 0 0 0 !important;
+    border-color: var(--foreground) !important;
+    background: transparent !important;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+    box-shadow: none !important;
+  }
+  /* Khối có màu (nhắc nhở, gợi ý): giữ màu, chỉ kẻ trái */
+  main .rounded-2xl.border[class*="border-sky"],
+  main .rounded-2xl.border[class*="border-primary"] {
+    border-width: 0 0 0 3px !important;
+    padding-left: 1rem !important;
+  }
+  /* Dòng trong danh sách: kẻ mảnh phía dưới thay cho khung */
+  main li.rounded-xl.border {
+    border-width: 0 0 1px 0 !important;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+    background: transparent !important;
+  }
+  @media (hover: hover) {
+    main .rounded-2xl.border.bg-card:hover { box-shadow: none !important; }
+  }
+
+  /* Không bóng đổ, không mờ kính */
+  .shadow-sm, .shadow, .shadow-md, .shadow-lg, .shadow-xl { box-shadow: none !important; }
+  .backdrop-blur { backdrop-filter: none !important; }
+  /* Popover / menu xổ xuống: viền mực rõ */
+  .shadow-lg.border { border-color: var(--foreground) !important; }
+
+  /* Nút dạng viên thuốc → chữ nhật */
+  button.rounded-full, a.rounded-full, span.rounded-full.border { border-radius: 0 !important; }
+
+  /* Nút chính: chữ in hoa, giãn */
+  button.bg-primary, a.bg-primary {
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    font-size: 0.72rem;
+  }
+
+  /* Ô nhập: chỉ kẻ dưới, như dòng điền trên giấy */
+  main input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+  main select,
+  main textarea {
+    background: transparent !important;
+  }
+
+  /* Số: đơn cách, thẳng cột */
+  .tabular-nums { font-family: var(--font-mono), ui-monospace, monospace; letter-spacing: -0.01em; }
+
+  /* Lấy nét bàn phím: viền màu nhấn, không quầng mờ */
+  input:focus-visible, select:focus-visible, textarea:focus-visible {
+    box-shadow: none;
+    outline: 2px solid var(--ring);
+    outline-offset: -1px;
+  }
+  button:not(:disabled):active, [role="button"]:active { transform: none; }
+
+  ::selection { background: var(--primary); color: var(--primary-foreground); }
+}
+
+/* ---- Màn hình hẹp (tối thiểu 320px) ---- */
+html { min-width: 320px; }
+@layer base {
+  main { overflow-wrap: anywhere; }
+  main img, main svg { max-width: 100%; }
+}
+@media (max-width: 479px) {
+  /* Lề trang nhỏ lại */
+  main.mx-auto { padding-left: 0.75rem !important; padding-right: 0.75rem !important; }
+  /* Ô nhập có độ rộng cố định (w-28, w-48…) giãn hết hàng để không tràn */
+  main form input[class*=" w-"]:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  main form select[class*=" w-"] {
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+  main form input, main form select { min-width: 0; }
+  /* Nút cạnh nhau tự xuống dòng */
+  main header, main form > div { flex-wrap: wrap; }
+  main h1 { font-size: 1.6rem; }
+}
+
+/* Danh sách xổ xuống của <select>: nền đặc, chữ rõ ở cả giao diện tối */
+select option { background-color: var(--popover); color: var(--popover-foreground); }
+select option:disabled { color: var(--muted-foreground); }
+:root { color-scheme: light; }
+.dark { color-scheme: dark; }

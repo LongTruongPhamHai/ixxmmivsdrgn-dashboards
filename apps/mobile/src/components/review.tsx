@@ -61,7 +61,7 @@ export function ReviewSection({ log, editable, api, c }: Props) {
 const styles = StyleSheet.create({
   input: {
     borderWidth: 1,
-    borderRadius: 10,
+    borderRadius: 0,
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 15,

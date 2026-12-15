@@ -13,8 +13,7 @@ import {
   type TaskPatch,
   type TaskPriority,
   orderTasks,
-  formatShortDate,
-} from "@notebook/shared";
+  formatShortDate, errorMessage } from "@notebook/shared";
 import { TaskTitleInput } from "./task-title-input";
 import { InlineMarkdown } from "@/components/markdown";
 import { supabase } from "@/lib/supabase";
@@ -42,7 +41,7 @@ export function TaskList({ date, tasks, editable, onTasksChange, onError }: Prop
   const [editTitle, setEditTitle] = useState("");
   const [dragId, setDragId] = useState<string | null>(null);
 
-  const fail = (e: unknown) => onError(e instanceof Error ? e.message : String(e));
+  const fail = (e: unknown) => onError(errorMessage(e));
 
   // Cập nhật lạc quan: đổi giao diện ngay, gọi API sau, lỗi thì trả lại như cũ.
   const patch = async (task: Task, changes: TaskPatch) => {
@@ -174,7 +173,7 @@ export function TaskList({ date, tasks, editable, onTasksChange, onError }: Prop
               onDrop={() => drop(task)}
               onDragEnd={() => setDragId(null)}
               className={cn(
-                "group flex items-center gap-2 rounded-lg border border-transparent px-2 py-1.5 hover:bg-muted/40",
+                "group flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-transparent px-2 py-1.5 hover:bg-muted/40",
                 dragId === task.id && "opacity-40",
               )}
             >
@@ -197,7 +196,7 @@ export function TaskList({ date, tasks, editable, onTasksChange, onError }: Prop
                 {done && <Check className="ui-pop h-3.5 w-3.5" />}
               </button>
 
-              <div className="min-w-0 flex-1">
+              <div className="min-w-[min(12rem,100%)] flex-1">
                 {editingId === task.id ? (
                   <input
                     autoFocus

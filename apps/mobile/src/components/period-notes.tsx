@@ -15,8 +15,7 @@ import {
   type PeriodNoteInput,
   formatDate,
   parseDateInput,
-  datePlaceholder,
-} from "@notebook/shared";
+  datePlaceholder, errorMessage } from "@notebook/shared";
 import { queryClient } from "@/lib/query";
 import { supabase } from "@/lib/supabase";
 import type { Colors } from "@/lib/theme";
@@ -150,7 +149,7 @@ function NoteEditor({
     try {
       await onSave({ title: title.trim(), period_start: start, period_end: end, body: md.value });
     } catch (e) {
-      setError((e as Error).message);
+      setError(errorMessage(e));
       setBusy(false);
     }
   };
@@ -184,12 +183,12 @@ function NoteEditor({
 }
 
 const styles = StyleSheet.create({
-  card: { borderWidth: 1, borderRadius: 16, padding: 14, gap: 10 },
+  card: { borderWidth: 1, borderRadius: 0, padding: 14, gap: 10 },
   cardTitle: { fontSize: 12, fontWeight: "700", textTransform: "uppercase", letterSpacing: 0.8 },
   row: { flexDirection: "row", alignItems: "center", gap: 8 },
   item: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 8, gap: 6 },
-  kind: { fontSize: 9, fontWeight: "800", paddingHorizontal: 5, paddingVertical: 2, borderRadius: 4, overflow: "hidden" },
-  small: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 },
-  editor: { borderWidth: 1, borderRadius: 12, padding: 10, gap: 8 },
-  input: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 8, fontSize: 14 },
+  kind: { fontSize: 9, fontWeight: "800", paddingHorizontal: 5, paddingVertical: 2, borderRadius: 0, overflow: "hidden" },
+  small: { borderWidth: 1, borderRadius: 0, paddingHorizontal: 10, paddingVertical: 6 },
+  editor: { borderWidth: 1, borderRadius: 0, padding: 10, gap: 8 },
+  input: { borderWidth: 1, borderRadius: 0, paddingHorizontal: 10, paddingVertical: 8, fontSize: 14 },
 });

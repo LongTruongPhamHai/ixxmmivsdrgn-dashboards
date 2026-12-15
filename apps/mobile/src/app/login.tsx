@@ -9,8 +9,7 @@ import {
   rememberEmail,
   rememberedEmail,
   startPairing,
-  type PairTicket,
-} from "@notebook/shared";
+  type PairTicket, errorMessage } from "@notebook/shared";
 import { useAuth } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import { useColors, type Colors } from "@/lib/theme";
@@ -52,7 +51,7 @@ function Pairing({ c }: { c: Colors }) {
       setTicket(await startPairing(supabase, `Android app (${Platform.OS} ${Platform.Version})`));
       setStatus("waiting");
     } catch (e) {
-      setError((e as Error).message);
+      setError(errorMessage(e));
     }
   };
 
@@ -70,7 +69,7 @@ function Pairing({ c }: { c: Colors }) {
         setStatus(s === "denied" ? "Denied on the other device." : "This request expired.");
         clearInterval(t);
       } catch (e) {
-        setError((e as Error).message);
+        setError(errorMessage(e));
         clearInterval(t);
       }
     }, 2000);
@@ -150,9 +149,9 @@ function PasswordForm({ c }: { c: Colors }) {
 const styles = StyleSheet.create({
   screen: { flex: 1, justifyContent: "center", padding: 24 },
   box: { gap: 14 },
-  logo: { width: 64, height: 64, borderRadius: 16, alignSelf: "center" },
+  logo: { width: 64, height: 64, borderRadius: 0, alignSelf: "center" },
   title: { fontSize: 24, fontWeight: "700", textAlign: "center" },
-  input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 12, fontSize: 16 },
-  button: { borderRadius: 10, paddingVertical: 14, alignItems: "center" },
+  input: { borderWidth: 1, borderRadius: 0, paddingHorizontal: 14, paddingVertical: 12, fontSize: 16 },
+  button: { borderRadius: 0, paddingVertical: 14, alignItems: "center" },
   buttonText: { color: "#fff", fontWeight: "700", fontSize: 16 },
 });

@@ -1,15 +1,15 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import { Inter } from "next/font/google";
+import { IBM_Plex_Mono, IBM_Plex_Sans, Playfair_Display } from "next/font/google";
 import { AuthProvider } from "@/lib/auth-context";
 import { LockGate } from "@/components/lock-gate";
 import { ThemeProvider } from "@/components/theme-provider";
 import "./globals.css";
 
-const inter = Inter({
-  subsets: ["latin", "vietnamese"],
-  variable: "--font-sans",
-});
+// Kiểu báo in: tiêu đề serif đậm, chữ thân grotesk, số đơn cách.
+const sans = IBM_Plex_Sans({ subsets: ["latin", "vietnamese"], weight: ["400", "500", "600", "700"], variable: "--font-sans" });
+const serif = Playfair_Display({ subsets: ["latin", "vietnamese"], weight: ["700", "900"], style: ["normal", "italic"], variable: "--font-serif" });
+const mono = IBM_Plex_Mono({ subsets: ["latin", "vietnamese"], weight: ["400", "500", "600"], variable: "--font-plex-mono" });
 
 export const metadata: Metadata = {
   title: "Ixxmmivsdrgn Dashboards",
@@ -40,7 +40,7 @@ const themeScript = `
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={inter.variable} suppressHydrationWarning>
+    <html lang="en" className={`${sans.variable} ${serif.variable} ${mono.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>

@@ -1,5 +1,6 @@
 "use client";
 
+import { errorMessage } from "@notebook/shared";
 import { useRef, useState } from "react";
 import { Download, Upload } from "lucide-react";
 import { buildDocx, readDocxBlocks } from "@/lib/notebook-docx/docx-io";
@@ -45,7 +46,7 @@ function ExportForm() {
       URL.revokeObjectURL(a.href);
       setMsg({ ok: `Exported ${nb.days.length} days${nb.notes.length ? ` and ${nb.notes.length} summaries` : ""}.` });
     } catch (e) {
-      setMsg({ error: e instanceof Error ? e.message : String(e) });
+      setMsg({ error: errorMessage(e) });
     } finally {
       setBusy(false);
     }
@@ -57,7 +58,7 @@ function ExportForm() {
         <h3 className="text-sm font-semibold">Export to .docx</h3>
         <p className="text-xs text-muted-foreground">Leave the dates empty to export the whole notebook.</p>
       </div>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2">
         <label className="space-y-1 text-xs text-muted-foreground">
           From
           <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className={inputClass} />
@@ -82,29 +83,46 @@ function ImportForm({ userId }: { userId: string }) {
   const [plan, setPlan] = useState<ImportPlan | null>(null);
   const [warnings, setWarnings] = useState<string[]>([]);
   const [dropOldOpen, setDropOldOpen] = useState(true);
+  const [file, setFile] = useState<File | null>(null);
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [overwrite, setOverwrite] = useState(true);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ error?: string; ok?: string }>({});
 
-  const pick = async (file: File | undefined) => {
+  // Đọc file rồi lập kế hoạch theo khoảng ngày + chế độ ghi đè; chạy lại khi đổi lựa chọn.
+  const analyse = async (f: File | null, lo = from, hi = to, ow = overwrite) => {
     setPlan(null);
     setMsg({});
     setWarnings([]);
-    if (!file) return;
-    setFileName(file.name);
-    if (!/\.docx$/i.test(file.name)) return setMsg({ error: "Please choose a .docx file." });
+    if (!f) return;
+    if (!/\.docx$/i.test(f.name)) return setMsg({ error: "Please choose a .docx file." });
+    if (lo && hi && lo > hi) return setMsg({ error: "“From” must be before “to”." });
     setBusy(true);
     try {
-      const parsed = parseBlocks(await readDocxBlocks(file));
+      const parsed = parseBlocks(await readDocxBlocks(f));
       if (!parsed.days.length && !parsed.notes.length) {
         return setMsg({ error: "No days found. Each day must start with a line like “Monday, December 1st 2026”." });
       }
+      const inRange = (d: string) => (!lo || d >= lo) && (!hi || d <= hi);
+      const picked = {
+        days: parsed.days.filter((d) => inRange(d.date)),
+        notes: parsed.notes.filter((n) => (!lo || n.end >= lo) && (!hi || n.start <= hi)),
+      };
+      if (!picked.days.length && !picked.notes.length) return setMsg({ error: "The file has no days in this range." });
       setWarnings(parsed.warnings);
-      setPlan(await planImport(parsed));
+      setPlan(await planImport(picked, ow));
     } catch (e) {
-      setMsg({ error: e instanceof Error ? e.message : String(e) });
+      setMsg({ error: errorMessage(e) });
     } finally {
       setBusy(false);
     }
+  };
+
+  const pick = (f: File | undefined) => {
+    setFile(f ?? null);
+    setFileName(f?.name ?? "");
+    void analyse(f ?? null);
   };
 
   const run = async () => {
@@ -112,12 +130,15 @@ function ImportForm({ userId }: { userId: string }) {
     setBusy(true);
     setMsg({});
     try {
+      if (plan.replace.length && !confirm(`Replace the tasks, log and review of ${plan.replace.length} days that already have data with the file's content?`)) return;
       await runImport(plan, userId, dropOldOpen);
-      setMsg({ ok: `Imported ${plan.days.length} days${plan.notes.length ? ` and ${plan.notes.length} summaries` : ""}.` });
+      setMsg({
+        ok: `Imported ${plan.days.length} days${plan.replace.length ? ` (${plan.replace.length} replaced)` : ""}${plan.notes.length ? ` and ${plan.notes.length} summaries` : ""}.`,
+      });
       setPlan(null);
       if (fileRef.current) fileRef.current.value = "";
     } catch (e) {
-      setMsg({ error: `Import stopped: ${e instanceof Error ? e.message : String(e)}` });
+      setMsg({ error: `Import stopped: ${errorMessage(e)}` });
     } finally {
       setBusy(false);
     }
@@ -135,10 +156,26 @@ function ImportForm({ userId }: { userId: string }) {
       <div>
         <h3 className="text-sm font-semibold">Import from .docx</h3>
         <p className="text-xs text-muted-foreground">
-          Use a file exported from here, or a notebook in the same layout (a day line, then [TODO], [LOG], [REVIEW]). Days
-          that already have data are skipped, nothing is overwritten.
+          Use a file exported from here, or a notebook in the same layout (a day line, then [TODO], [LOG], [REVIEW]). Pick a
+          date range to import only part of the file; leave it empty for the whole file.
         </p>
       </div>
+      <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2">
+        <label className="space-y-1 text-xs text-muted-foreground">
+          From
+          <input type="date" value={from} onChange={(e) => (setFrom(e.target.value), void analyse(file, e.target.value))} className={inputClass} />
+        </label>
+        <label className="space-y-1 text-xs text-muted-foreground">
+          To
+          <input type="date" value={to} onChange={(e) => (setTo(e.target.value), void analyse(file, from, e.target.value))} className={inputClass} />
+        </label>
+      </div>
+      <label className="flex items-start gap-2 text-xs">
+        <input type="checkbox" checked={overwrite} onChange={(e) => (setOverwrite(e.target.checked), void analyse(file, from, to, e.target.checked))} className="mt-0.5" />
+        <span>
+          <b>Overwrite days that already have data.</b> Their tasks, log and review are replaced by the file&apos;s. Untick to skip those days instead.
+        </span>
+      </label>
       <input
         ref={fileRef}
         type="file"
@@ -173,6 +210,12 @@ function ImportForm({ userId }: { userId: string }) {
             <p className="text-xs text-muted-foreground">
               Skipped {plan.skipped.length} days that already have data: {plan.skipped.slice(0, 6).join(", ")}
               {plan.skipped.length > 6 ? "…" : ""}
+            </p>
+          )}
+          {plan.replace.length > 0 && (
+            <p className="text-xs font-semibold text-amber-600 dark:text-amber-400">
+              Will replace {plan.replace.length} days that already have data: {plan.replace.slice(0, 6).join(", ")}
+              {plan.replace.length > 6 ? "…" : ""}
             </p>
           )}
           {plan.skippedNotes > 0 && (

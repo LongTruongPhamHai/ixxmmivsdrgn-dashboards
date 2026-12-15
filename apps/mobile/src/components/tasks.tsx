@@ -296,18 +296,18 @@ function useTitleSuggestions(typed: string) {
 }
 
 const styles = StyleSheet.create({
-  suggest: { borderWidth: 1, borderRadius: 10, padding: 6, gap: 2 },
-  suggestRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 6, paddingVertical: 7, borderRadius: 6 },
-  input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15 },
+  suggest: { borderWidth: 1, borderRadius: 0, padding: 6, gap: 2 },
+  suggestRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 6, paddingVertical: 7, borderRadius: 0 },
+  input: { borderWidth: 1, borderRadius: 0, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15 },
   empty: { textAlign: "center", paddingVertical: 16 },
-  row: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8, paddingHorizontal: 4, borderRadius: 8 },
-  check: { width: 22, height: 22, borderRadius: 6, borderWidth: 1.5, alignItems: "center", justifyContent: "center" },
+  row: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8, paddingHorizontal: 4, borderRadius: 0 },
+  check: { width: 22, height: 22, borderRadius: 0, borderWidth: 1.5, alignItems: "center", justifyContent: "center" },
   title: { flex: 1, fontSize: 15 },
   strike: { textDecorationLine: "line-through" },
-  badge: { fontSize: 11, fontWeight: "700", paddingHorizontal: 6, paddingVertical: 2, borderRadius: 999, overflow: "hidden" },
+  badge: { fontSize: 11, fontWeight: "700", paddingHorizontal: 6, paddingVertical: 2, borderRadius: 0, overflow: "hidden" },
   hint: { fontSize: 11, textAlign: "center", marginTop: 4 },
   backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.4)", justifyContent: "flex-end" },
   sheet: { borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 12, paddingBottom: 28 },
   sheetTitle: { fontWeight: "700", fontSize: 15, padding: 12 },
-  sheetItem: { paddingVertical: 14, paddingHorizontal: 12, borderRadius: 10 },
+  sheetItem: { paddingVertical: 14, paddingHorizontal: 12, borderRadius: 0 },
 });

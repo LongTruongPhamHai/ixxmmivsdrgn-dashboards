@@ -19,9 +19,10 @@ import {
   todayVN,
   type InvestKind,
   type Investment,
-  type InvestmentInput,
-} from "@notebook/shared";
+  type InvestmentInput, errorMessage } from "@notebook/shared";
 import { Pressable } from "@/components/ui/pressable";
+import { InvestReminder } from "@/components/invest-reminder";
+import { PriceHistory } from "@/components/price-history";
 import { queryClient } from "@/lib/query";
 import { supabase } from "@/lib/supabase";
 import { useColors, type Colors } from "@/lib/theme";
@@ -37,6 +38,7 @@ export default function InvestScreen() {
   const p = portfolio(list);
   const [editing, setEditing] = useState<Investment | null>(null);
   const [showClosed, setShowClosed] = useState(false);
+  const [historyOf, setHistoryOf] = useState<string | null>(null);
   const pnl = (n: number) => (n > 0 ? "#10b981" : n < 0 ? c.danger : c.subtle);
 
   const scrollRef = useRef<ScrollViewInstance>(null);
@@ -48,21 +50,28 @@ export default function InvestScreen() {
   const save = (d: InvestmentInput, id?: string) =>
     saveInvestment(supabase, d, id).then(
       () => (setEditing(null), refresh()),
-      (e) => Alert.alert("Error", String(e?.message ?? e)),
+      (e) => Alert.alert("Error", errorMessage(e)),
     );
 
+  // Android chỉ hiện tối đa 3 nút: chạm = xem / sửa, giữ lâu = đóng / xoá.
   const menu = (i: Investment) =>
     Alert.alert(i.name, i.notes || undefined, [
+      ...(i.kind !== "savings" ? [{ text: historyOf === i.id ? "Hide price history" : "Price history & chart", onPress: () => setHistoryOf(historyOf === i.id ? null : i.id) }] : []),
       { text: "Edit", onPress: () => setEditing(i) },
+      { text: "Cancel", style: "cancel" as const },
+    ], { cancelable: true });
+  const more = (i: Investment) =>
+    Alert.alert(i.name, undefined, [
       { text: i.closed ? "Reopen" : "Close (sold / withdrawn)", onPress: () => void save({ closed: !i.closed }, i.id) },
       { text: "Delete", style: "destructive", onPress: () => void deleteInvestment(supabase, i.id).then(refresh) },
+      { text: "Cancel", style: "cancel" },
     ], { cancelable: true });
 
   const row = (i: Investment) => {
     const v = investValue(i);
     const k = investKind(i.kind);
     return (
-      <Pressable key={i.id} onPress={() => menu(i)} style={[styles.item, { borderColor: c.border, backgroundColor: c.card, opacity: i.closed ? 0.6 : 1 }]}>
+      <Pressable key={i.id} onPress={() => menu(i)} onLongPress={() => more(i)} style={[styles.item, { borderColor: c.border, backgroundColor: c.card, opacity: i.closed ? 0.6 : 1 }]}>
         <View style={styles.row}>
           <Text style={{ color: c.text, fontWeight: "700", flex: 1 }} numberOfLines={1}>
             {k.icon} {i.name}
@@ -91,6 +100,7 @@ export default function InvestScreen() {
             style={[styles.input, { borderColor: c.border, color: c.text, paddingVertical: 5, fontSize: 13 }]}
           />
         )}
+        {historyOf === i.id && <PriceHistory c={c} item={i} />}
       </Pressable>
     );
   };
@@ -101,6 +111,7 @@ export default function InvestScreen() {
         <Text style={[styles.title, { color: c.text }]}>Investments</Text>
       </View>
       <ScrollView ref={scrollRef} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={q.isRefetching} onRefresh={() => void q.refetch()} />}>
+        <InvestReminder link={false} />
         <View style={[styles.card, { borderColor: c.border, backgroundColor: c.card }]}>
           <View style={styles.row}>
             <Stat c={c} label="INVESTED" value={formatVND(p.cost)} />
@@ -111,7 +122,7 @@ export default function InvestScreen() {
           </Text>
           {p.byKind.length > 0 && (
             <>
-              <View style={{ flexDirection: "row", height: 10, borderRadius: 5, overflow: "hidden" }}>
+              <View style={{ flexDirection: "row", height: 10, borderRadius: 0, overflow: "hidden" }}>
                 {p.byKind.map((k) => (
                   <View key={k.id} style={{ flex: k.share || 0.0001, backgroundColor: k.color }} />
                 ))}
@@ -150,7 +161,7 @@ export default function InvestScreen() {
           </Pressable>
         )}
         {showClosed && list.filter((i) => i.closed).map(row)}
-        <Text style={{ color: c.subtle, fontSize: 11 }}>Tap a holding to edit, close or delete. Prices are updated by hand.</Text>
+        <Text style={{ color: c.subtle, fontSize: 11 }}>Tap a holding for price history or edit; long-press to close or delete. Prices are updated by hand.</Text>
       </ScrollView>
     </SafeAreaView>
   );
@@ -248,6 +259,15 @@ function InvestForm({ c, item, onSave, onCancel }: { c: Colors; item: Investment
       )}
       <TextInput value={notes} onChangeText={setNotes} placeholder="Notes (optional)" placeholderTextColor={c.subtle} style={input} />
       {!!error && <Text style={{ color: c.danger, fontSize: 12 }}>{error}</Text>}
+      <Pressable
+        onPress={() => {
+          if (item) return onCancel();
+          setName(""), setCost(""), setQty(""), setPrice(""), setRate(""), setTerm(""), setNotes(""), setError("");
+        }}
+        style={[styles.primary, { borderWidth: 1, borderColor: c.border, paddingVertical: 9 }]}
+      >
+        <Text style={{ color: c.text, fontWeight: "700" }}>{item ? "Cancel" : "Reset"}</Text>
+      </Pressable>
       <Pressable onPress={submit} style={[styles.primary, { backgroundColor: c.primary }]}>
         <Text style={{ color: "#fff", fontWeight: "700" }}>{item ? "Save" : "Add"}</Text>
       </Pressable>
@@ -259,11 +279,11 @@ const styles = StyleSheet.create({
   header: { paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth },
   title: { fontSize: 22, fontWeight: "800" },
   content: { padding: 16, gap: 14, paddingBottom: 40 },
-  card: { borderWidth: 1, borderRadius: 16, padding: 14, gap: 10 },
+  card: { borderWidth: 1, borderRadius: 0, padding: 14, gap: 10 },
   cardTitle: { fontSize: 12, fontWeight: "700", textTransform: "uppercase", letterSpacing: 0.8 },
-  item: { borderWidth: 1, borderRadius: 12, padding: 10, gap: 4 },
+  item: { borderWidth: 1, borderRadius: 0, padding: 10, gap: 4 },
   row: { flexDirection: "row", alignItems: "center", gap: 8 },
-  input: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 8, fontSize: 14 },
-  chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 6 },
-  primary: { borderRadius: 10, paddingVertical: 12, alignItems: "center" },
+  input: { borderWidth: 1, borderRadius: 0, paddingHorizontal: 10, paddingVertical: 8, fontSize: 14 },
+  chip: { borderWidth: 1, borderRadius: 0, paddingHorizontal: 10, paddingVertical: 6 },
+  primary: { borderRadius: 0, paddingVertical: 12, alignItems: "center" },
 });

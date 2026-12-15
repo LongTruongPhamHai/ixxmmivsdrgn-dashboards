@@ -5,6 +5,10 @@ import { setDateFormat } from "@notebook/shared";
 if (typeof window !== "undefined" && localStorage.getItem("date-format") === "ymd") setDateFormat("ymd");
 
 import { useEffect, type ReactNode } from "react";
+import { BusyOverlay } from "@/components/busy-overlay";
+import { NotificationBell } from "@/components/notification-bell";
+import { ErrorListener } from "@/components/error-listener";
+import { HistoryMenu } from "@/components/history-menu";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { BarChart3, LineChart, NotebookPen, Target, UserRound, Wallet } from "lucide-react";
@@ -33,11 +37,13 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-screen pb-16 sm:pb-0">
-      <nav className="sticky top-0 z-20 border-b border-border bg-background/85 backdrop-blur">
-        <div className="mx-auto flex max-w-5xl items-center gap-1 px-4 py-2 sm:px-6">
-          <Link href="/" className="group mr-3 flex items-center gap-2 font-bold tracking-tight">
-            <img src="/logo.png" alt="" className="h-7 w-7 rounded-lg ring-1 ring-border transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-110" />
-            <span className="hidden sm:inline">Ixxmmivsdrgn Dashboards</span>
+      <BusyOverlay />
+      <ErrorListener />
+      <nav className="sticky top-0 z-40 border-b-2 border-foreground bg-background">
+        <div className="mx-auto flex max-w-5xl items-center gap-1 px-4 sm:px-6">
+          <Link href="/" className="mr-4 flex items-center gap-2 py-2">
+            <img src="/logo.png" alt="" className="h-6 w-6 grayscale" />
+            <span className="hidden font-heading text-xl font-black italic tracking-tight sm:inline">Ixxmmivsdrgn</span>
           </Link>
           {/* Màn hình lớn: menu trên cùng */}
           <div className="hidden flex-1 items-center gap-1 sm:flex">
@@ -45,18 +51,22 @@ export function AppShell({ children }: { children: ReactNode }) {
               <NavLink key={l.href} {...l} active={pathname === l.href} />
             ))}
           </div>
+          <div className="ml-auto flex items-center">
+            <HistoryMenu />
+            <NotificationBell />
+          </div>
         </div>
       </nav>
 
       {children}
 
       {/* Điện thoại: menu dưới đáy, dễ bấm bằng ngón cái */}
-      <nav className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-border bg-background/95 backdrop-blur sm:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-6 border-t-2 border-foreground bg-background pb-[env(safe-area-inset-bottom)] sm:hidden">
         {LINKS.map(({ href, label, icon: Icon }) => (
           <Link
             key={href}
             href={href}
-            className={`flex flex-col items-center gap-0.5 py-2 text-[11px] font-semibold ${
+            className={`flex min-w-0 flex-col items-center gap-0.5 py-2 text-[10px] font-semibold tracking-tight ${
               pathname === href ? "text-primary" : "text-muted-foreground"
             }`}
           >
@@ -83,11 +93,14 @@ function NavLink({
   return (
     <Link
       href={href}
-      className={`group flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors ${
-        active ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground"
+      aria-current={active ? "page" : undefined}
+      className={`border-b-2 px-2.5 py-3 text-xs font-bold uppercase tracking-[0.14em] transition-colors ${
+        active ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:border-foreground hover:text-foreground"
       }`}
     >
-      <Icon className="h-4 w-4 transition-transform duration-200 group-hover:scale-110" />
+      <span className="sr-only">
+        <Icon />
+      </span>
       {label}
     </Link>
   );

@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { chartBars, formatDayVN, getSummary, type Summary, formatShortDate } from "@notebook/shared";
+import { chartBars, formatDayVN, getSummary, type Summary, formatShortDate, errorMessage } from "@notebook/shared";
 import { Markdown } from "@/components/markdown";
 import { PeriodNotes } from "@/components/period-notes";
 import { MoneySummary } from "@/components/money-summary";
@@ -35,7 +35,7 @@ function SummaryView() {
     let alive = true;
     getSummary(supabase, range)
       .then((s) => alive && (setData(s), setError("")))
-      .catch((e: Error) => alive && setError(e.message));
+      .catch((e: Error) => alive && setError(errorMessage(e)));
     return () => {
       alive = false;
     };

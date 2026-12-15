@@ -3,34 +3,34 @@ import { useSyncExternalStore } from "react";
 import { useColorScheme } from "react-native";
 import { setDateFormat, type DateFormat } from "@notebook/shared";
 
-// Màu gần với bảng màu web (globals.css), dạng hex cho React Native.
+// Ngôn ngữ thiết kế "báo in" (giống web, globals.css): giấy + mực, một màu nhấn đỏ son.
 const light = {
   scheme: "light" as "light" | "dark",
-  bg: "#ffffff",
-  card: "#ffffff",
-  muted: "#f4f4f5",
-  border: "#e4e4e7",
-  text: "#18181b",
-  subtle: "#71717a",
-  primary: "#1d7fe0",
+  bg: "#f8f6f0",
+  card: "#f8f6f0",
+  muted: "#ebe8e0",
+  border: "#2a272333",
+  text: "#1c1a17",
+  subtle: "#6b6760",
+  primary: "#d2401f",
   onPrimary: "#ffffff",
-  danger: "#e11d48",
-  warn: "#d97706",
-  warnBg: "#fef3c7",
+  danger: "#c2261b",
+  warn: "#a15c00",
+  warnBg: "#f3e6c8",
 };
 
 const dark: typeof light = {
   scheme: "dark",
-  bg: "#0a0a0a",
-  card: "#171717",
-  muted: "#262626",
-  border: "#2e2e2e",
-  text: "#fafafa",
-  subtle: "#a1a1aa",
-  primary: "#3b93ee",
-  onPrimary: "#ffffff",
-  danger: "#fb7185",
-  warn: "#fbbf24",
+  bg: "#141311",
+  card: "#141311",
+  muted: "#25231f",
+  border: "#f2efe733",
+  text: "#f2efe7",
+  subtle: "#a9a49a",
+  primary: "#f06a45",
+  onPrimary: "#141311",
+  danger: "#f06a5a",
+  warn: "#e0a43a",
   warnBg: "#3a2a05",
 };
 

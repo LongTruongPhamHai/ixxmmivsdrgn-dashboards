@@ -3,7 +3,7 @@
 import { SelectBar, SelectBox, useSelection } from "@/components/select-bar";
 import { useRef, useState } from "react";
 import { Trash2 } from "lucide-react";
-import { addEntry, deleteEntry, formatTimeVN, updateEntry, type LogEntry } from "@notebook/shared";
+import { addEntry, deleteEntry, formatTimeVN, updateEntry, type LogEntry, errorMessage } from "@notebook/shared";
 import { Markdown } from "@/components/markdown";
 import { MdToolbar, handleMdKeys } from "@/components/md-toolbar";
 import { supabase } from "@/lib/supabase";
@@ -23,7 +23,7 @@ export function EntryList({ entries, editable, onEntriesChange, onError }: Props
   const newRef = useRef<HTMLTextAreaElement>(null);
   const editRef = useRef<HTMLTextAreaElement>(null);
 
-  const fail = (e: unknown) => onError(e instanceof Error ? e.message : String(e));
+  const fail = (e: unknown) => onError(errorMessage(e));
 
   const create = async () => {
     const value = text.trim();

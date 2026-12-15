@@ -1,7 +1,9 @@
 "use client";
 
+import { ErrorLogList } from "@/components/error-log";
+import { PastEditToggle } from "@/components/past-edit";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { LogOut } from "lucide-react";
+import { ChevronDown, LogOut } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { AndroidDownload, VersionLabel } from "@/components/android-download";
 import { DataTransfer } from "@/components/data-transfer";
@@ -10,7 +12,8 @@ import { isCancelled, passkeySupported, registerPasskey } from "@/lib/passkey";
 import { useTheme, type Theme } from "@/components/theme-provider";
 import { useAuth } from "@/lib/auth-context";
 import { supabase } from "@/lib/supabase";
-import { getDateFormat, setDateFormat, type DateFormat } from "@notebook/shared";
+import { Trash } from "@/components/trash";
+import { getDateFormat, setDateFormat, type DateFormat, errorMessage } from "@notebook/shared";
 
 export default function ProfilePage() {
   return (
@@ -24,8 +27,8 @@ function Profile() {
   const { user } = useAuth();
   if (!user) return null;
   return (
-    <main className="mx-auto max-w-2xl space-y-6 p-4 sm:p-6">
-      <header>
+    <main className="mx-auto max-w-2xl space-y-0 p-4 sm:p-6">
+      <header className="pb-5">
         <h1 className="text-xl font-bold tracking-tight">Profile</h1>
         <p className="text-xs text-muted-foreground">{user.email}</p>
       </header>
@@ -39,6 +42,15 @@ function Profile() {
       <Card title="Security · signed-in devices">
         <SecuritySessions />
       </Card>
+      <Card title="Error log">
+        <ErrorLogList />
+      </Card>
+      <Card title="Edit past days">
+        <PastEditToggle />
+      </Card>
+      <Card title="Recently deleted">
+        <Trash />
+      </Card>
       <Card title="Appearance">
         <ThemePicker />
         <DateFormatPicker />
@@ -50,7 +62,7 @@ function Profile() {
       <button
         type="button"
         onClick={() => void supabase.auth.signOut()}
-        className="flex w-full items-center justify-center gap-2 rounded-xl border border-destructive/30 py-2.5 text-sm font-semibold text-destructive hover:bg-destructive/10"
+        className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl border border-destructive/30 py-2.5 text-sm font-semibold text-destructive hover:bg-destructive/10"
       >
         <LogOut className="h-4 w-4" />
         Sign out
@@ -61,11 +73,21 @@ function Profile() {
   );
 }
 
+/** Mục thu gọn được: bấm tiêu đề để mở / đóng; chỉ dựng nội dung khi mở. */
 function Card({ title, children }: { title: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
   return (
-    <section className="space-y-3 rounded-2xl border border-border bg-card p-4 sm:p-5">
-      <h2 className="text-sm font-bold uppercase tracking-wider text-muted-foreground">{title}</h2>
-      {children}
+    <section className="border-t border-border">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        className="flex w-full items-center justify-between gap-3 py-3 text-left text-sm font-bold uppercase tracking-wider hover:text-primary"
+      >
+        {title}
+        <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${open ? "rotate-180" : ""}`} />
+      </button>
+      {open && <div className="ui-fade space-y-3 pb-5">{children}</div>}
     </section>
   );
 }
@@ -164,7 +186,7 @@ function Devices() {
       setOk("Passkey created.");
       await load();
     } catch (e) {
-      if (!isCancelled(e)) setError((e as Error).message);
+      if (!isCancelled(e)) setError(errorMessage(e));
     }
     setBusy(false);
   };

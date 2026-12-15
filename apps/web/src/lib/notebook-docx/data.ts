@@ -30,7 +30,7 @@ export async function loadNotebook(from?: string, to?: string): Promise<Notebook
       supabase.from("log_entries").select("log_id, logged_at, text").is("deleted_at", null).order("logged_at").range(a, b),
     ),
     all<PeriodNote>((a, b) =>
-      supabase.from("period_notes").select("*").lte("period_start", hi).gte("period_end", lo).order("period_start").range(a, b),
+      supabase.from("period_notes").select("*").is("deleted_at", null).lte("period_start", hi).gte("period_end", lo).order("period_start").range(a, b),
     ),
   ]);
 
@@ -80,14 +80,16 @@ export interface ImportPlan {
   days: DocDay[];
   /** Ngày bỏ qua vì notebook đã có dữ liệu ngày đó. */
   skipped: string[];
+  /** Chế độ ghi đè: ngày đã có dữ liệu, sẽ bị thay bằng dữ liệu trong file. */
+  replace: string[];
   /** Tổng kết sẽ nhập (bỏ qua bản trùng tiêu đề + khoảng ngày). */
   notes: Notebook["notes"];
   skippedNotes: number;
 }
 
 /** Xem trước: ngày nào đã có dữ liệu thì bỏ qua để không ghi đè hay nhân đôi. */
-export async function planImport(nb: Notebook): Promise<ImportPlan> {
-  if (!nb.days.length && !nb.notes.length) return { days: [], skipped: [], notes: [], skippedNotes: 0 };
+export async function planImport(nb: Notebook, overwrite = false): Promise<ImportPlan> {
+  if (!nb.days.length && !nb.notes.length) return { days: [], skipped: [], replace: [], notes: [], skippedNotes: 0 };
   const dates = nb.days.map((d) => d.date);
   const lo = dates[0] ?? "9999-12-31";
   const hi = dates[dates.length - 1] ?? "0001-01-01";
@@ -98,7 +100,7 @@ export async function planImport(nb: Notebook): Promise<ImportPlan> {
     all<{ id: string; date: string; review: string | null }>((a, b) =>
       supabase.from("daily_logs").select("id, date, review").gte("date", lo).lte("date", hi).range(a, b),
     ),
-    all<PeriodNote>((a, b) => supabase.from("period_notes").select("*").range(a, b)),
+    all<PeriodNote>((a, b) => supabase.from("period_notes").select("*").is("deleted_at", null).range(a, b)),
   ]);
   const used = new Set(tasks.map((t) => t.planned_for));
   for (const l of logs) if (l.review?.trim()) used.add(l.date);
@@ -116,9 +118,11 @@ export async function planImport(nb: Notebook): Promise<ImportPlan> {
   const key = (n: { title: string; start: string; end: string }) => `${n.title}|${n.start}|${n.end}`;
   const have = new Set(notes.map((n) => key({ title: n.title, start: n.period_start, end: n.period_end })));
   const newNotes = nb.notes.filter((n) => !have.has(key(n)));
+  const usedDays = nb.days.filter((d) => used.has(d.date)).map((d) => d.date);
   return {
-    days: nb.days.filter((d) => !used.has(d.date)),
-    skipped: nb.days.filter((d) => used.has(d.date)).map((d) => d.date),
+    days: overwrite ? nb.days : nb.days.filter((d) => !used.has(d.date)),
+    skipped: overwrite ? [] : usedDays,
+    replace: overwrite ? usedDays : [],
     notes: newNotes,
     skippedNotes: nb.notes.length - newNotes.length,
   };
@@ -141,6 +145,20 @@ const norm = (s: string) => s.toLowerCase().replace(/\s+/g, " ").trim();
 export async function runImport(plan: ImportPlan, userId: string, dropOldOpen: boolean) {
   const today = todayVN();
   const now = new Date().toISOString();
+
+  // Ghi đè: xoá mềm task và dòng log hiện có của các ngày đó (review được thay ở bước upsert).
+  for (let i = 0; i < plan.replace.length; i += 100) {
+    const dates = plan.replace.slice(i, i + 100);
+    const { error: te } = await supabase.from("tasks").update({ deleted_at: now }).in("planned_for", dates).is("deleted_at", null);
+    if (te) throw new Error(`tasks: ${te.message}`);
+    const { data: logs, error: le } = await supabase.from("daily_logs").select("id").in("date", dates);
+    if (le) throw new Error(`daily_logs: ${le.message}`);
+    const ids = (logs ?? []).map((l) => l.id);
+    if (ids.length) {
+      const { error: ee } = await supabase.from("log_entries").update({ deleted_at: now }).in("log_id", ids).is("deleted_at", null);
+      if (ee) throw new Error(`log_entries: ${ee.message}`);
+    }
+  }
 
   if (plan.days.length) {
     const { data: logRows, error } = await supabase

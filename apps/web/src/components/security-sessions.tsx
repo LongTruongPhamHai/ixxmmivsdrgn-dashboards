@@ -8,8 +8,7 @@ import {
   getSessions,
   revokeSession,
   timeAgo,
-  type SignInSession,
-} from "@notebook/shared";
+  type SignInSession, errorMessage } from "@notebook/shared";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 
@@ -22,7 +21,7 @@ export function SecuritySessions() {
   const load = useCallback(() => {
     Promise.all([getSessions(supabase), currentSessionId(supabase)]).then(
       ([l, id]) => (setList(l), setMine(id)),
-      (e: Error) => setError(e.message),
+      (e: Error) => setError(errorMessage(e)),
     );
   }, []);
   useEffect(load, [load]);
@@ -33,7 +32,7 @@ export function SecuritySessions() {
       await revokeSession(supabase, s.id);
       load();
     } catch (e) {
-      setError((e as Error).message);
+      setError(errorMessage(e));
     }
   };
 

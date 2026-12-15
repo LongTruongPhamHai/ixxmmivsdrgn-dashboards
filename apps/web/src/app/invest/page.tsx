@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Lock, Pencil, RotateCcw, Trash2, X } from "lucide-react";
+import { LineChart, Lock, Pencil, RotateCcw, Trash2, X } from "lucide-react";
 import {
   INVEST_KINDS,
   deleteInvestment,
@@ -17,9 +17,10 @@ import {
   todayVN,
   type InvestKind,
   type Investment,
-  type InvestmentInput,
-} from "@notebook/shared";
+  type InvestmentInput, errorMessage } from "@notebook/shared";
 import { AppShell } from "@/components/app-shell";
+import { InvestReminder } from "@/components/invest-reminder";
+import { PriceHistory } from "@/components/price-history";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import { useScrollIntoView } from "@/lib/use-scroll-into-view";
@@ -41,15 +42,18 @@ function InvestView() {
   const [list, setList] = useState<Investment[] | null>(null);
   const [editing, setEditing] = useState<Investment | null>(null);
   const [showClosed, setShowClosed] = useState(false);
+  const [formKey, setFormKey] = useState(0);
+  const resetForm = () => (setEditing(null), setFormKey((k) => k + 1));
   const [error, setError] = useState("");
-  const fail = (e: unknown) => setError(e instanceof Error ? e.message : String(e));
+  const fail = (e: unknown) => setError(errorMessage(e));
   const load = useCallback(() => void getInvestments(supabase).then(setList, fail), []);
   useEffect(load, [load]);
 
   const save = async (d: InvestmentInput, id?: string) => {
     try {
       await saveInvestment(supabase, d, id);
-      setEditing(null);
+      // Lưu xong khoản mới (hoặc sửa xong) thì form về trống
+      if (!id || editing?.id === id) resetForm();
       load();
     } catch (e) {
       fail(e);
@@ -65,6 +69,7 @@ function InvestView() {
         <h1 className="text-xl font-bold tracking-tight">Investments</h1>
         <p className="text-xs text-muted-foreground">Stocks, funds, savings, gold… Prices are updated by hand; savings interest is calculated for you.</p>
       </header>
+      {list && <InvestReminder link={false} list={list} />}
       {error && <p className="rounded-lg bg-rose-500/10 px-3 py-2 text-sm text-rose-500">{error}</p>}
 
       <section className="grid gap-3 sm:grid-cols-3">
@@ -93,7 +98,7 @@ function InvestView() {
       )}
 
       <section className="rounded-2xl border border-border bg-card p-4 sm:p-5">
-        <InvestForm key={editing?.id ?? "new"} item={editing} onSave={save} onCancel={() => setEditing(null)} />
+        <InvestForm key={editing?.id ?? `new-${formKey}`} item={editing} onSave={save} onCancel={resetForm} />
       </section>
 
       {INVEST_KINDS.map((k) => {
@@ -147,6 +152,7 @@ function Row({ i, onEdit, onSave, onDelete }: { i: Investment; onEdit: () => voi
   const k = investKind(i.kind);
   const [price, setPrice] = useState(i.price != null ? groupDigits(String(i.price)) : "");
   const savings = i.kind === "savings";
+  const [open, setOpen] = useState(false);
 
   return (
     <li className="group space-y-1.5 rounded-xl border border-border bg-card p-3">
@@ -159,6 +165,11 @@ function Row({ i, onEdit, onSave, onDelete }: { i: Investment; onEdit: () => voi
           {signed(v.pnl)} ({v.pct.toFixed(1)}%)
         </span>
         <span className="flex gap-0.5 opacity-60 group-hover:opacity-100">
+          {!savings && (
+            <button type="button" aria-label="Price history" title="Price history & chart" onClick={() => setOpen((o) => !o)} className={cn("rounded p-1 hover:bg-muted", open && "text-primary")}>
+              <LineChart className="h-3.5 w-3.5" />
+            </button>
+          )}
           <button type="button" aria-label="Edit" onClick={onEdit} className="rounded p-1 hover:bg-muted">
             <Pencil className="h-3.5 w-3.5" />
           </button>
@@ -215,6 +226,11 @@ function Row({ i, onEdit, onSave, onDelete }: { i: Investment; onEdit: () => voi
         </form>
       )}
       {i.notes && <p className="whitespace-pre-wrap text-xs">{i.notes}</p>}
+      {open && (
+        <div className="border-t border-border/60 pt-2">
+          <PriceHistory item={i} version={`${i.price}-${i.price_at}`} />
+        </div>
+      )}
     </li>
   );
 }
@@ -307,6 +323,9 @@ function InvestForm({ item, onSave, onCancel }: { item: Investment | null; onSav
       )}
       <div className="flex flex-wrap gap-2">
         <input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Notes (optional): broker, account, strategy…" className={cn(input, "min-w-0 flex-1")} />
+        <button type="button" onClick={onCancel} className="rounded-lg border border-border px-4 py-2 text-sm font-semibold hover:bg-muted">
+          {item ? "Cancel" : "Reset"}
+        </button>
         <button type="submit" disabled={!name.trim() || costN == null} className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50">
           {item ? "Save" : "Add"}
         </button>

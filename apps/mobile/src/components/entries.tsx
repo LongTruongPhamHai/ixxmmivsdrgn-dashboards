@@ -92,6 +92,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", gap: 10, borderLeftWidth: 2, paddingLeft: 10, paddingVertical: 4 },
   time: { fontVariant: ["tabular-nums"], fontSize: 12, marginTop: 2 },
   text: { flex: 1, fontSize: 15 },
-  input: { flex: 1, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15, maxHeight: 120 },
-  send: { borderRadius: 10, paddingHorizontal: 16, justifyContent: "center" },
+  input: { flex: 1, borderWidth: 1, borderRadius: 0, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15, maxHeight: 120 },
+  send: { borderRadius: 0, paddingHorizontal: 16, justifyContent: "center" },
 });

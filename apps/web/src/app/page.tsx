@@ -1,5 +1,7 @@
 "use client";
 
+import { OverviewStrip } from "@/components/overview-strip";
+import { usePastEdit } from "@/components/past-edit";
 import { Suspense, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { ChevronLeft, ChevronRight, Repeat, X } from "lucide-react";
@@ -13,6 +15,7 @@ import { DailyTasks } from "@/components/notebook/daily-tasks";
 import { TaskSearch } from "@/components/notebook/task-search";
 import { DayExport } from "@/components/notebook/day-export";
 import { IncomeReminder } from "@/components/income-reminder";
+import { InvestReminder } from "@/components/invest-reminder";
 import { YesterdayCard } from "@/components/notebook/yesterday-card";
 
 export default function HomePage() {
@@ -38,6 +41,8 @@ function Notebook() {
 
   const isToday = date === today;
   const isPast = date < today;
+  const pastEdit = usePastEdit();
+  const canEditPast = isToday || (isPast && pastEdit);
 
   const tasks = day?.tasks ?? [];
   const active = tasks.filter((t) => t.status !== "dropped");
@@ -45,7 +50,7 @@ function Notebook() {
 
   return (
     <main className="mx-auto max-w-5xl space-y-6 p-4 sm:p-6">
-      <header className="flex flex-wrap items-center gap-3">
+      <header className="relative z-30 flex flex-wrap items-center gap-3">
         <div className="flex items-center gap-1">
           <NavButton label="Previous day" onClick={() => setDate(addDays(date, -1))}>
             <ChevronLeft className="h-4 w-4" />
@@ -55,10 +60,10 @@ function Notebook() {
           </NavButton>
         </div>
 
-        <div className="min-w-0 flex-1">
-          <h1 className="truncate text-xl font-bold tracking-tight">{formatDayVN(date)}</h1>
+        <div className="min-w-[13rem] flex-1">
+          <h1 className="text-xl font-bold tracking-tight">{formatDayVN(date)}</h1>
           <p className="text-xs text-muted-foreground">
-            {isToday ? "Today" : isPast ? "Past day · read only" : "Upcoming · plan tasks"}
+            {isToday ? "Today" : isPast ? (pastEdit ? "Past day · editing unlocked" : "Past day · read only") : "Upcoming · plan tasks"}
             {active.length > 0 && ` · ${done}/${active.length} tasks done`}
           </p>
         </div>
@@ -92,7 +97,9 @@ function Notebook() {
       </header>
 
       {isToday && <YesterdayCard onOpen={setDate} />}
+      {isToday && <OverviewStrip />}
       {isToday && <IncomeReminder />}
+      {isToday && <InvestReminder />}
 
       {dailyOpen && (
         <section className="space-y-3 rounded-2xl border border-primary/30 bg-card p-4 sm:p-5">
@@ -137,7 +144,7 @@ function Notebook() {
                 key={date}
                 date={date}
                 tasks={day.tasks}
-                editable={!isPast}
+                editable={!isPast || pastEdit}
                 onTasksChange={(tasks) => setDay((d) => d && { ...d, tasks })}
                 onError={setError}
               />
@@ -148,7 +155,7 @@ function Notebook() {
                 <Section title="LOG">
                   <EntryList
                     entries={day.entries}
-                    editable={isToday}
+                    editable={canEditPast}
                     onEntriesChange={(entries) => setDay((d) => d && { ...d, entries })}
                     onError={setError}
                   />
@@ -160,7 +167,7 @@ function Notebook() {
                     key={`${date}:${day.log?.updated_at ?? ""}`}
                     date={date}
                     log={day.log}
-                    editable={isToday}
+                    editable={canEditPast}
                     onLogChange={(log) => setDay((d) => d && { ...d, log })}
                     onError={setError}
                   />

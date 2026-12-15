@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Search, X } from "lucide-react";
-import { searchTasks, type DateString, type Task } from "@notebook/shared";
+import { searchTasks, type DateString, type Task, errorMessage } from "@notebook/shared";
 import { InlineMarkdown } from "@/components/markdown";
 import { supabase } from "@/lib/supabase";
 
@@ -27,7 +27,7 @@ export function TaskSearch({ onPick }: { onPick: (date: DateString) => void }) {
           setResults(r);
           setError("");
         },
-        (e: Error) => setError(e.message),
+        (e: Error) => setError(errorMessage(e)),
       );
     }, 250);
     return () => clearTimeout(t);
@@ -67,7 +67,7 @@ export function TaskSearch({ onPick }: { onPick: (date: DateString) => void }) {
       </label>
 
       {showPanel && (
-        <div className="ui-pop absolute right-0 z-30 mt-1 max-h-96 w-full overflow-y-auto rounded-xl border border-border bg-card p-1 shadow-lg sm:w-[28rem]">
+        <div className="ui-pop absolute right-0 z-30 mt-1 max-h-96 w-[min(28rem,calc(100vw-1.5rem))] overflow-y-auto overflow-x-hidden border-2 border-foreground bg-popover">
           {error && <p className="p-3 text-sm text-destructive">{error}</p>}
           {results?.length === 0 && <p className="p-3 text-sm text-muted-foreground">No tasks found.</p>}
           {results?.map((t) => {
@@ -80,13 +80,15 @@ export function TaskSearch({ onPick }: { onPick: (date: DateString) => void }) {
                   onPick(t.planned_for);
                   setOpen(false);
                 }}
-                className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm hover:bg-muted"
+                className="block w-full min-w-0 border-b border-border px-3 py-2 text-left text-sm last:border-0 hover:bg-muted"
               >
-                <span className="w-20 shrink-0 text-xs text-muted-foreground">{t.planned_for.split("-").reverse().join("/")}</span>
-                <span className={`min-w-0 flex-1 truncate ${closed ? "text-muted-foreground line-through" : ""}`}>
+                <span className={`block truncate ${closed ? "text-muted-foreground" : ""}`}>
                   <InlineMarkdown text={t.title} />
                 </span>
-                <span className="shrink-0 text-[11px] text-muted-foreground">{STATUS[t.status]}</span>
+                <span className="mt-0.5 flex gap-2 text-[11px] text-muted-foreground tabular-nums">
+                  <span>{t.planned_for.split("-").reverse().join("/")}</span>
+                  <span className={t.status === "done" ? "text-emerald-500" : t.status === "dropped" ? "text-rose-500" : ""}>· {STATUS[t.status]}</span>
+                </span>
               </button>
             );
           })}

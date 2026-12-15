@@ -1,9 +1,12 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Network from "expo-network";
-import { QueryClient, onlineManager } from "@tanstack/react-query";
+import { Alert } from "react-native";
+import { MutationCache, QueryClient, onlineManager } from "@tanstack/react-query";
 import { createAsyncStoragePersister } from "@tanstack/query-async-storage-persister";
 import {
   addEntry,
+  friendlyError,
+  logError,
   addTask,
   deleteEntry,
   deleteTask,
@@ -31,11 +34,36 @@ onlineManager.setEventListener((setOnline) => {
   return () => sub.remove();
 });
 
-export const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: { gcTime: 1000 * 60 * 60 * 24 * 7, staleTime: 1000 * 30 },
+// Thao tác lưu (kể cả thao tác offline gửi lại sau) bị server từ chối: báo rõ, cho Thử lại / Bỏ qua.
+const mutationCache = new MutationCache({
+  onError: (error, variables, _ctx, mutation) => {
+    const f = friendlyError(error);
+    logError(error, `mutation ${String(mutation.options.mutationKey ?? "")}`);
+    Alert.alert("Couldn't save a change", `${f.message}\n\n(${String(mutation.options.mutationKey ?? "change")})`, [
+      { text: "Discard", style: "cancel", onPress: () => void queryClient.invalidateQueries() },
+      { text: "Try again", onPress: () => void mutation.execute(variables).catch(() => {}) },
+    ]);
   },
 });
+
+export const queryClient = new QueryClient({
+  mutationCache,
+  defaultOptions: {
+    // Lỗi tạm thời (mạng, server bận) thì thử lại vài lần; lỗi khác thì thôi.
+    queries: { gcTime: 1000 * 60 * 60 * 24 * 7, staleTime: 1000 * 30, retry: (n, e) => n < 3 && friendlyError(e).transient },
+    // Ghi không tự thử lại ở đây (tránh tạo trùng); mất mạng thì thao tác được giữ lại và gửi khi có mạng.
+  },
+});
+
+// Lỗi JS chưa được bắt: ghi lên server rồi để React Native xử lý như cũ.
+const g = globalThis as unknown as { ErrorUtils?: { getGlobalHandler(): (e: unknown, fatal?: boolean) => void; setGlobalHandler(h: (e: unknown, fatal?: boolean) => void): void } };
+if (g.ErrorUtils) {
+  const prev = g.ErrorUtils.getGlobalHandler();
+  g.ErrorUtils.setGlobalHandler((e, fatal) => {
+    logError(e, fatal ? "fatal js error" : "js error");
+    prev(e, fatal);
+  });
+}
 
 export const persister = createAsyncStoragePersister({ storage: AsyncStorage, key: "notebook-cache" });
 

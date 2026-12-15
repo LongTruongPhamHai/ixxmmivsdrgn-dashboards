@@ -8,12 +8,16 @@ Kế hoạch ban đầu và các quyết định đã chốt: [docs/notebook-pla
 
 ## Tính năng
 
-- **Today:** task của ngày (task chưa xong tự dời sang hôm sau, task có hạn chót thì trôi theo mà không để lại dấu), task hằng ngày, log theo giờ, review cuối ngày. Xuất một ngày ra `.docx` hoặc chép dạng chữ.
+- **Today:** task của ngày (task chưa xong tự dời sang hôm sau, task có hạn chót thì trôi theo mà không để lại dấu), task hằng ngày, log theo giờ, review cuối ngày. Xuất một ngày ra `.docx` hoặc chép dạng chữ. Đầu trang có dải **Money overview** (thu / chi / còn lại tháng này, tiền tích luỹ, đầu tư, tổng tài sản) và thẻ review ngày hôm qua. Ngày cũ chỉ xem; mở khoá sửa trong Profile (xác thực lại, tự khoá sau 15 phút).
 - **Expenses:** thu chi theo tháng, chia ba loại Fixed / Daily / Unexpected. Có ngoại tệ (tự quy đổi sang VND), khoản Daily theo khoảng ngày, gợi ý lại khoản Fixed của tháng trước, nhắc ngày nhận lương, tự ghi vào log.
-- **Goals:** mục tiêu dài hạn theo nhóm (tài chính, sức khoẻ, học vấn, công việc…) kèm tiến độ và ngày đích.
+- **Invest:** cổ phiếu, chứng chỉ quỹ, tiết kiệm, vàng, crypto. Lãi / lỗ, lịch sử giá kèm biểu đồ, nhắc kiểm tra hằng tháng.
+- **Goals:** khối Overall vision (tầm nhìn 3–5 năm) riêng, các mục tiêu theo nhóm tự tạo (đổi tên, emoji, thứ tự). Tiến độ tuỳ chọn: gắn task, kéo tay, hoặc đo bằng tiền (lương tự nhập / tích luỹ lấy từ Expenses). Chỉ 100% khi tick hoàn thành.
 - **Summary:** thống kê tuần, tháng và các bản tổng kết viết tay.
 - **Đăng nhập:** passkey (vân tay, Windows Hello), duyệt thiết bị mới từ thiết bị đã đăng nhập, khoá lại sau 5 phút. Xem và đăng xuất từng thiết bị trong Profile.
-- **Khác:** tick chọn để xoá nhiều mục một lượt, chọn định dạng ngày DD/MM/YYYY hoặc YYYY/MM/DD, giao diện sáng/tối.
+- **Thông báo:** chuông trên thanh menu: task tới hạn / quá hạn, ngày nhận lương, kiểm tra đầu tư, review hôm qua (có thể bật thông báo của trình duyệt).
+- **Lịch sử & hoàn tác:** mọi thao tác được ghi lại; Undo / Redo trong 24 giờ (web: nút 🕘 hoặc Ctrl+Z / Ctrl+Shift+Z; app: Profile → History). Xoá là xoá mềm, khôi phục trong 30 ngày ở Profile → Recently deleted.
+- **Xử lý lỗi:** màn lỗi có Thử lại / Về Today thay vì trắng trang; thông báo lỗi dễ hiểu; tự thử lại khi mạng chập chờn; thao tác offline bị từ chối thì hỏi Thử lại / Bỏ qua; lỗi được ghi lại, xem ở Profile → Error log.
+- **Khác:** import / export notebook `.docx` theo khoảng ngày, tick chọn để xoá nhiều mục một lượt, định dạng ngày DD/MM/YYYY hoặc YYYY/MM/DD, giao diện kiểu báo in sáng/tối, responsive từ 320px.
 
 ## Cấu trúc
 
@@ -122,5 +126,6 @@ npm run publish:apk -- path\to\app.apk "Ghi chú bản này"
 
 - Mọi "hôm nay" đều tính theo giờ Việt Nam (`Asia/Ho_Chi_Minh`), không theo giờ của máy.
 - **App offline:** dữ liệu đã tải được lưu trên máy. Thao tác làm khi mất mạng được xếp hàng và tự gửi đi khi có mạng.
-- **Thông báo trên app:** nhắc viết review lúc 21:30 mỗi ngày, và nhắc ngày nhận lương lúc 9:00.
+- **Thông báo trên app:** nhắc viết review lúc 21:30 mỗi ngày, nhắc ngày nhận lương lúc 9:00, nhắc kiểm tra đầu tư lúc 20:00 ngày 1 hằng tháng.
+- **Migrations:** khi tự dựng DB, chạy lần lượt mọi file trong `supabase/migrations/` (gồm cả `history`, `goal_groups`, `error_logs`).
 - Tỷ giá ngoại tệ lấy từ [open.er-api.com](https://open.er-api.com), miễn phí và không cần key.

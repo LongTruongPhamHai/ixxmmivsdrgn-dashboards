@@ -52,7 +52,7 @@ export function SecuritySessions({ c }: { c: Colors }) {
               </Text>
             </View>
             {!me && (
-              <Pressable onPress={() => revoke(s)} hitSlop={6} style={{ borderWidth: 1, borderColor: c.danger, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 5 }}>
+              <Pressable onPress={() => revoke(s)} hitSlop={6} style={{ borderWidth: 1, borderColor: c.danger, borderRadius: 0, paddingHorizontal: 10, paddingVertical: 5 }}>
                 <Text style={{ color: c.danger, fontSize: 12, fontWeight: "700" }}>Sign out</Text>
               </Pressable>
             )}

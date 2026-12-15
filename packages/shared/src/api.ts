@@ -88,12 +88,12 @@ export async function savePeriodNote(sb: SupabaseClient, note: PeriodNoteInput, 
 
 /** Xoá hẳn (bảng này không có xoá mềm). */
 export async function deletePeriodNote(sb: SupabaseClient, id: string): Promise<void> {
-  unwrap(await sb.from("period_notes").delete().eq("id", id));
+  unwrap(await sb.from("period_notes").update({ deleted_at: new Date().toISOString() }).eq("id", id));
 }
 
 /** Các bản tổng kết tháng / giai đoạn, mới nhất trước. */
 export async function getPeriodNotes(sb: SupabaseClient): Promise<PeriodNote[]> {
-  return unwrap(await sb.from("period_notes").select("*").order("period_end", { ascending: false }).order("period_start"));
+  return unwrap(await sb.from("period_notes").select("*").is("deleted_at", null).order("period_end", { ascending: false }).order("period_start"));
 }
 
 // ---- Task hằng ngày ----

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { saveReview, type DailyLog, type DateString } from "@notebook/shared";
+import { saveReview, type DailyLog, type DateString, errorMessage } from "@notebook/shared";
 import { Markdown } from "@/components/markdown";
 import { MdToolbar, handleMdKeys } from "@/components/md-toolbar";
 import { supabase } from "@/lib/supabase";
@@ -31,7 +31,7 @@ export function ReviewForm({ date, log, editable, onLogChange, onError }: Props)
     try {
       onLogChange(await saveReview(supabase, date, { review: draft }));
     } catch (e) {
-      onError(e instanceof Error ? e.message : String(e));
+      onError(errorMessage(e));
     } finally {
       setSaving(false);
     }

@@ -10,8 +10,7 @@ import {
   markFreshSignIn,
   pendingPairings,
   rememberEmail,
-  type PairRequest,
-} from "@notebook/shared";
+  type PairRequest, errorMessage } from "@notebook/shared";
 import { useAuth } from "@/lib/auth-context";
 import { hasPasskeyHere, isCancelled, passkeySignIn, passkeySupported, registerPasskey } from "@/lib/passkey";
 import { supabase } from "@/lib/supabase";
@@ -87,7 +86,7 @@ function LockScreen({ email, onUnlock }: { email: string; onUnlock: () => void }
       await passkeySignIn();
       onUnlock();
     } catch (e) {
-      if (!isCancelled(e)) setError((e as Error).message);
+      if (!isCancelled(e)) setError(errorMessage(e));
     }
     setBusy(false);
   };
@@ -182,7 +181,7 @@ function SetupPasskeyHint() {
       await registerPasskey();
       setShow(false);
     } catch (e) {
-      if (!isCancelled(e)) setError((e as Error).message);
+      if (!isCancelled(e)) setError(errorMessage(e));
     }
     setBusy(false);
   };
@@ -249,7 +248,7 @@ function PairApprovals() {
       await answerPairing(supabase, r.id, approve);
       setReqs((x) => x.filter((y) => y.id !== r.id));
     } catch (e) {
-      if (!isCancelled(e)) setError((e as Error).message);
+      if (!isCancelled(e)) setError(errorMessage(e));
     }
   };
 

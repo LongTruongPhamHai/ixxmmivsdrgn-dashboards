@@ -3,10 +3,15 @@ import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
 import { LockGate } from "@/components/lock-gate";
+import { BusyOverlay } from "@/components/busy-overlay";
+import { ErrorScreen } from "@/components/error-screen";
 import { AuthProvider } from "@/lib/auth";
 import { persister, queryClient } from "@/lib/query";
 import { scheduleDailyReview } from "@/lib/reminder";
 import { useColors } from "@/lib/theme";
+
+// Expo Router: màn nào bị lỗi khi vẽ thì hiện ErrorScreen thay vì văng app.
+export { ErrorScreen as ErrorBoundary };
 
 export default function RootLayout() {
   useEffect(() => {
@@ -24,6 +29,7 @@ export default function RootLayout() {
         <ThemedStatusBar />
         <LockGate>
           <Stack screenOptions={{ headerShown: false }} />
+          <BusyOverlay />
         </LockGate>
       </AuthProvider>
     </PersistQueryClientProvider>

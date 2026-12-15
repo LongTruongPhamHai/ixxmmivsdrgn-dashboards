@@ -9,8 +9,7 @@ import {
   rememberEmail,
   rememberedEmail,
   startPairing,
-  type PairTicket,
-} from "@notebook/shared";
+  type PairTicket, errorMessage } from "@notebook/shared";
 import { AndroidDownload } from "@/components/android-download";
 import { deviceLabel, hasPasskeyHere, isCancelled, passkeySignIn, passkeySupported } from "@/lib/passkey";
 import { supabase } from "@/lib/supabase";
@@ -50,7 +49,7 @@ export default function LoginPage() {
       await passkeySignIn();
       done();
     } catch (e) {
-      if (!isCancelled(e)) setError((e as Error).message);
+      if (!isCancelled(e)) setError(errorMessage(e));
       setBusy(false);
     }
   };
@@ -114,7 +113,7 @@ function Pairing({ onDone, onBack }: { onDone: () => void; onBack: () => void })
       setTicket(t);
       setStatus("Waiting for approval…");
     } catch (e) {
-      setError((e as Error).message);
+      setError(errorMessage(e));
     }
   };
 
@@ -136,7 +135,7 @@ function Pairing({ onDone, onBack }: { onDone: () => void; onBack: () => void })
         if (s === "expired" || s === "used") setStatus("This request expired.");
         if (s !== "pending") window.clearInterval(t);
       } catch (e) {
-        setError((e as Error).message);
+        setError(errorMessage(e));
         window.clearInterval(t);
       }
     }, 2000);

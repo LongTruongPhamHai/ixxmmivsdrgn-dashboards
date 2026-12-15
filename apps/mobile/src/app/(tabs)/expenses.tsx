@@ -42,8 +42,7 @@ import {
   datePlaceholder,
   type MoneyCategory,
   type MoneyKind,
-  type Transaction,
-} from "@notebook/shared";
+  type Transaction, errorMessage } from "@notebook/shared";
 import { queryClient } from "@/lib/query";
 import { supabase } from "@/lib/supabase";
 import { useColors, type Colors } from "@/lib/theme";
@@ -125,7 +124,7 @@ export default function ExpensesScreen() {
         refreshControl={<RefreshControl refreshing={txq.isRefetching} onRefresh={() => void refreshMoney()} />}
       >
         <IncomeReminder link={false} />
-        {!!err && <Text style={{ color: c.danger }}>{(err as Error).message}</Text>}
+        {!!err && <Text style={{ color: c.danger }}>{errorMessage(err)}</Text>}
 
         <View style={styles.grid}>
           <Stat c={c} label="Income" value={formatVND(ts.income)} color={GREEN} />
@@ -320,7 +319,7 @@ function TxForm({
       setNote("");
       onDone();
     } catch (e) {
-      Alert.alert("Error", (e as Error).message);
+      Alert.alert("Error", errorMessage(e));
     }
     setBusy(false);
   };
@@ -471,7 +470,7 @@ function FixedSuggestions({ c, month, catById, day }: { c: Colors; month: string
       if (toLogPref()) await addTxToLog(supabase, input, t.category_id ? catById.get(t.category_id) : null);
       void refreshMoney();
     } catch (e) {
-      Alert.alert("Error", (e as Error).message);
+      Alert.alert("Error", errorMessage(e));
     }
   };
 
@@ -629,13 +628,13 @@ const styles = StyleSheet.create({
   arrow: { fontSize: 26, paddingHorizontal: 6 },
   content: { padding: 16, gap: 14, paddingBottom: 40 },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
-  stat: { flexBasis: "47%", flexGrow: 1, borderWidth: 1, borderRadius: 14, padding: 12, gap: 2 },
-  card: { borderWidth: 1, borderRadius: 16, padding: 14, gap: 10 },
+  stat: { flexBasis: "47%", flexGrow: 1, borderWidth: 1, borderRadius: 0, padding: 12, gap: 2 },
+  card: { borderWidth: 1, borderRadius: 0, padding: 14, gap: 10 },
   cardTitle: { fontSize: 12, fontWeight: "700", textTransform: "uppercase", letterSpacing: 0.8 },
   row: { flexDirection: "row", alignItems: "center", gap: 8 },
-  bar: { height: 6, borderRadius: 3, overflow: "hidden" },
-  input: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 8, fontSize: 14 },
-  small: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 },
-  chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 6 },
-  primary: { borderRadius: 10, paddingVertical: 12, alignItems: "center" },
+  bar: { height: 6, borderRadius: 0, overflow: "hidden" },
+  input: { borderWidth: 1, borderRadius: 0, paddingHorizontal: 10, paddingVertical: 8, fontSize: 14 },
+  small: { borderWidth: 1, borderRadius: 0, paddingHorizontal: 10, paddingVertical: 6 },
+  chip: { borderWidth: 1, borderRadius: 0, paddingHorizontal: 10, paddingVertical: 6 },
+  primary: { borderRadius: 0, paddingVertical: 12, alignItems: "center" },
 });

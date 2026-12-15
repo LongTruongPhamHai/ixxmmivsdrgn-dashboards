@@ -3,6 +3,9 @@ import { Linking, ScrollView, StyleSheet, Text, TextInput, View } from "react-na
 import { Pressable } from "@/components/ui/pressable";
 import { FadeIn } from "@/components/ui/fade-in";
 import { SecuritySessions } from "@/components/security-sessions";
+import { Trash } from "@/components/trash";
+import { HistoryList } from "@/components/history-list";
+import { PastEditToggle } from "@/components/past-edit";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -41,6 +44,15 @@ export default function ProfileScreen() {
         </Card>
         <Card c={c} title="Security · signed-in devices">
           <SecuritySessions c={c} />
+        </Card>
+        <Card c={c} title="History">
+          <HistoryList c={c} />
+        </Card>
+        <Card c={c} title="Edit past days">
+          <PastEditToggle c={c} />
+        </Card>
+        <Card c={c} title="Recently deleted">
+          <Trash c={c} />
         </Card>
         <Card c={c} title="Appearance">
           <ThemePicker c={c} />
@@ -83,11 +95,16 @@ function AppVersion({ c }: { c: Colors }) {
   );
 }
 
+/** Mục thu gọn được: chạm tiêu đề để mở / đóng; chỉ dựng nội dung khi mở. */
 function Card({ c, title, children }: { c: Colors; title: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
   return (
     <FadeIn style={[styles.card, { backgroundColor: c.card, borderColor: c.border }]}>
-      <Text style={[styles.cardTitle, { color: c.subtle }]}>{title}</Text>
-      {children}
+      <Pressable onPress={() => setOpen((o) => !o)} style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+        <Text style={[styles.cardTitle, { color: open ? c.text : c.subtle }]}>{title}</Text>
+        <Text style={{ color: c.subtle, fontSize: 14 }}>{open ? "▾" : "▸"}</Text>
+      </Pressable>
+      {open && children}
     </FadeIn>
   );
 }
@@ -183,7 +200,7 @@ function DateFormatPicker({ c }: { c: Colors }) {
           <Pressable
             key={v}
             onPress={() => setDateFormatPref(v)}
-            style={{ flex: 1, alignItems: "center", borderWidth: 1, borderRadius: 10, paddingVertical: 10, borderColor: f === v ? c.primary : c.border, backgroundColor: f === v ? c.muted : "transparent" }}
+            style={{ flex: 1, alignItems: "center", borderWidth: 1, borderRadius: 0, paddingVertical: 10, borderColor: f === v ? c.primary : c.border, backgroundColor: f === v ? c.muted : "transparent" }}
           >
             <Text style={{ color: f === v ? c.primary : c.text, fontWeight: "700" }}>{v === "dmy" ? "DD/MM/YYYY" : "YYYY/MM/DD"}</Text>
           </Pressable>
@@ -219,11 +236,11 @@ function ThemePicker({ c }: { c: Colors }) {
 const styles = StyleSheet.create({
   content: { padding: 16, gap: 16, paddingBottom: 40 },
   title: { fontSize: 22, fontWeight: "700" },
-  card: { borderWidth: 1, borderRadius: 16, padding: 14, gap: 10 },
+  card: { borderWidth: 1, borderRadius: 0, padding: 14, gap: 10 },
   cardTitle: { fontSize: 12, fontWeight: "700", textTransform: "uppercase", letterSpacing: 0.8 },
-  input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 10, fontSize: 16 },
+  input: { borderWidth: 1, borderRadius: 0, paddingHorizontal: 14, paddingVertical: 10, fontSize: 16 },
   pin: { letterSpacing: 6 },
-  button: { borderRadius: 10, paddingVertical: 12, alignItems: "center" },
-  themeBtn: { flex: 1, borderWidth: 1, borderRadius: 10, paddingVertical: 10, alignItems: "center" },
-  signOut: { borderWidth: 1, borderRadius: 12, paddingVertical: 12, alignItems: "center" },
+  button: { borderRadius: 0, paddingVertical: 12, alignItems: "center" },
+  themeBtn: { flex: 1, borderWidth: 1, borderRadius: 0, paddingVertical: 10, alignItems: "center" },
+  signOut: { borderWidth: 1, borderRadius: 0, paddingVertical: 12, alignItems: "center" },
 });

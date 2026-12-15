@@ -122,6 +122,7 @@ export async function getTransactions(sb: SupabaseClient, from: DateString, to: 
     await sb
       .from("transactions")
       .select("*")
+      .is("deleted_at", null)
       .gte("spent_on", from)
       .lte("spent_on", to)
       .order("spent_on", { ascending: false })
@@ -135,7 +136,7 @@ export async function saveTransaction(sb: SupabaseClient, t: TransactionInput, i
 }
 
 export async function deleteTransaction(sb: SupabaseClient, id: string): Promise<void> {
-  unwrap(await sb.from("transactions").delete().eq("id", id));
+  unwrap(await sb.from("transactions").update({ deleted_at: new Date().toISOString() }).eq("id", id));
 }
 
 export async function getBudgets(sb: SupabaseClient): Promise<Budget[]> {
@@ -216,7 +217,7 @@ export async function getDueIncome(sb: SupabaseClient): Promise<(MoneyCategory &
   const due = cats.filter((c) => day >= Math.min(c.pay_day, lastDay));
   if (!due.length) return [];
   const got = unwrap(
-    await sb.from("transactions").select("category_id").eq("kind", "income").gte("spent_on", from).lte("spent_on", to),
+    await sb.from("transactions").select("category_id").is("deleted_at", null).eq("kind", "income").gte("spent_on", from).lte("spent_on", to),
   ) as { category_id: string | null }[];
   const seen = new Set(got.map((t) => t.category_id));
   return due.filter((c) => !seen.has(c.id));
@@ -242,8 +243,8 @@ export async function getFixedSuggestions(sb: SupabaseClient, month: string): Pr
   const prev = monthRange(shiftMonth(month, -1));
   const cur = monthRange(month);
   const [last, now] = await Promise.all([
-    sb.from("transactions").select("*").eq("type", "fixed").gte("spent_on", prev.from).lte("spent_on", prev.to).order("spent_on"),
-    sb.from("transactions").select("*").eq("type", "fixed").gte("spent_on", cur.from).lte("spent_on", cur.to),
+    sb.from("transactions").select("*").is("deleted_at", null).eq("type", "fixed").gte("spent_on", prev.from).lte("spent_on", prev.to).order("spent_on"),
+    sb.from("transactions").select("*").is("deleted_at", null).eq("type", "fixed").gte("spent_on", cur.from).lte("spent_on", cur.to),
   ]);
   const key = (t: Transaction) => `${t.kind}|${t.category_id ?? ""}|${t.note.trim().toLowerCase()}`;
   const have = new Set((unwrap(now) as Transaction[]).map(key));

@@ -9,8 +9,7 @@ import {
   isFreshSignIn,
   markFreshSignIn,
   pendingPairings,
-  type PairRequest,
-} from "@notebook/shared";
+  type PairRequest, errorMessage } from "@notebook/shared";
 import { useAuth } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import { useColors, type Colors } from "@/lib/theme";
@@ -19,7 +18,7 @@ import { useColors, type Colors } from "@/lib/theme";
 // (hoặc khoá màn hình của máy). Khi đang mở: hiện yêu cầu đăng nhập từ thiết bị mới để duyệt.
 
 /** Vân tay / khuôn mặt, dự phòng bằng mã khoá màn hình của máy. null = máy không có khoá nào. */
-async function verifyOwner(prompt: string): Promise<boolean | null> {
+export async function verifyOwner(prompt: string): Promise<boolean | null> {
   const level = await LocalAuthentication.getEnrolledLevelAsync();
   if (level === LocalAuthentication.SecurityLevel.NONE) return null;
   const r = await LocalAuthentication.authenticateAsync({ promptMessage: prompt });
@@ -156,7 +155,7 @@ function PairApprovals() {
       await answerPairing(supabase, r.id, approve);
       setReqs((x) => x.filter((y) => y.id !== r.id));
     } catch (e) {
-      setError((e as Error).message);
+      setError(errorMessage(e));
     }
   };
 
@@ -194,12 +193,12 @@ function ApprovalCard({ c, r, error, onAnswer }: { c: Colors; r: PairRequest; er
 
 const styles = StyleSheet.create({
   screen: { flex: 1, justifyContent: "center", padding: 24 },
-  logo: { width: 64, height: 64, borderRadius: 16, alignSelf: "center" },
+  logo: { width: 64, height: 64, borderRadius: 0, alignSelf: "center" },
   title: { fontSize: 24, fontWeight: "700", textAlign: "center" },
   big: { alignItems: "center", gap: 6, paddingVertical: 12 },
-  input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 16 },
-  primary: { borderRadius: 10, paddingVertical: 12, alignItems: "center" },
+  input: { borderWidth: 1, borderRadius: 0, paddingHorizontal: 12, paddingVertical: 10, fontSize: 16 },
+  primary: { borderRadius: 0, paddingVertical: 12, alignItems: "center" },
   backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.45)", justifyContent: "center", padding: 24 },
-  card: { borderWidth: 1, borderRadius: 18, padding: 20, gap: 12 },
-  btn: { flex: 1, borderRadius: 10, paddingVertical: 12, alignItems: "center" },
+  card: { borderWidth: 1, borderRadius: 0, padding: 20, gap: 12 },
+  btn: { flex: 1, borderRadius: 0, paddingVertical: 12, alignItems: "center" },
 });

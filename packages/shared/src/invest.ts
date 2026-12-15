@@ -36,7 +36,7 @@ export const INVEST_KINDS: { id: InvestKind; label: string; icon: string; unit: 
 export const investKind = (k: string) => INVEST_KINDS.find((x) => x.id === k) ?? INVEST_KINDS[INVEST_KINDS.length - 1];
 
 export async function getInvestments(sb: SupabaseClient): Promise<Investment[]> {
-  const { data, error } = await sb.from("investments").select("*").order("created_at");
+  const { data, error } = await sb.from("investments").select("*").is("deleted_at", null).order("created_at");
   if (error) throw error;
   return (data ?? []).map((r) => ({
     ...r,
@@ -54,7 +54,7 @@ export async function saveInvestment(sb: SupabaseClient, input: InvestmentInput,
 }
 
 export async function deleteInvestment(sb: SupabaseClient, id: string) {
-  const { error } = await sb.from("investments").delete().eq("id", id);
+  const { error } = await sb.from("investments").update({ deleted_at: new Date().toISOString() }).eq("id", id);
   if (error) throw error;
 }
 
@@ -108,4 +108,35 @@ export function portfolio(list: Investment[]) {
     return { ...k, value: v, cost: rs.reduce((s, r) => s + r.i.cost, 0), share: value ? v / value : 0, count: rs.length };
   }).filter((k) => k.count);
   return { cost, value, pnl: value - cost, pct: cost ? ((value - cost) / cost) * 100 : 0, byKind };
+}
+
+/** Tháng hiện tại "YYYY-MM" (giờ VN). */
+export const investMonth = () => todayVN().slice(0, 7);
+
+/**
+ * Cần xem lại lãi/lỗ tháng này không: còn khoản đang mở, chưa bấm "Reviewed" tháng này,
+ * và còn khoản có giá (không phải tiết kiệm) chưa cập nhật giá từ đầu tháng.
+ */
+export function investReviewDue(list: Investment[], reviewedMonth: string | null): Investment[] {
+  const month = investMonth();
+  if (reviewedMonth === month) return [];
+  return list.filter((i) => !i.closed && i.kind !== "savings" && i.quantity != null && (!i.price_at || i.price_at.slice(0, 7) < month));
+}
+
+export interface PricePoint {
+  id: string;
+  price: number;
+  at: string;
+}
+
+/** Lịch sử giá của một khoản, cũ trước. */
+export async function getPriceHistory(sb: SupabaseClient, investmentId: string): Promise<PricePoint[]> {
+  const { data, error } = await sb.from("investment_prices").select("id, price, at").eq("investment_id", investmentId).order("at");
+  if (error) throw error;
+  return (data ?? []).map((r) => ({ id: r.id, price: Number(r.price), at: r.at }));
+}
+
+export async function deletePricePoint(sb: SupabaseClient, id: string) {
+  const { error } = await sb.from("investment_prices").delete().eq("id", id);
+  if (error) throw error;
 }

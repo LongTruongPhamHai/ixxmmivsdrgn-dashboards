@@ -81,3 +81,18 @@ export async function syncPayReminders() {
     });
   }
 }
+
+/** Nhắc xem lại lãi/lỗ đầu tư: ngày 1 hằng tháng lúc 20:00, chỉ khi có khoản đầu tư đang mở. */
+export async function syncInvestReminder(hasHoldings: boolean) {
+  if (Platform.OS === "web") return;
+  await Notifications.cancelScheduledNotificationAsync("invest-review").catch(() => {});
+  if (!hasHoldings) return;
+  await Notifications.setNotificationChannelAsync("invest", { name: "Investment check", importance: Notifications.AndroidImportance.DEFAULT });
+  const { status } = await Notifications.requestPermissionsAsync();
+  if (status !== "granted") return;
+  await Notifications.scheduleNotificationAsync({
+    identifier: "invest-review",
+    content: { title: "📊 Monthly investment check", body: "Update your prices in Invest to see this month's profit / loss." },
+    trigger: { type: Notifications.SchedulableTriggerInputTypes.MONTHLY, day: 1, hour: 20, minute: 0, channelId: "invest" },
+  });
+}

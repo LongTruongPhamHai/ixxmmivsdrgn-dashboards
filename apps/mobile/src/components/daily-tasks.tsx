@@ -12,8 +12,7 @@ import {
   updateRecurringTask,
   type RecurringTask,
   type Task,
-  type TaskPriority,
-} from "@notebook/shared";
+  type TaskPriority, errorMessage } from "@notebook/shared";
 import { inlineMarkdown } from "@/components/markdown";
 import { queryClient } from "@/lib/query";
 import { supabase } from "@/lib/supabase";
@@ -73,7 +72,7 @@ export function DailyTasks({ c }: { c: Colors }) {
     try {
       await fn();
     } catch (e) {
-      setErr((e as Error).message);
+      setErr(errorMessage(e));
     }
     await queryClient.invalidateQueries({ queryKey: ["recurring"] });
     // Bản của hôm nay có thể vừa được tạo
@@ -235,12 +234,12 @@ export function TaskSearch({ c, onPick }: { c: Colors; onPick: (date: string) =>
 const styles = StyleSheet.create({
   content: { padding: 16, gap: 16, paddingBottom: 40 },
   title: { fontSize: 22, fontWeight: "700" },
-  card: { borderWidth: 1, borderRadius: 16, padding: 14, gap: 10 },
+  card: { borderWidth: 1, borderRadius: 0, padding: 14, gap: 10 },
   cardTitle: { fontSize: 12, fontWeight: "700", textTransform: "uppercase", letterSpacing: 0.8 },
-  input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, fontSize: 15 },
-  addBtn: { borderRadius: 10, paddingHorizontal: 16, justifyContent: "center" },
+  input: { borderWidth: 1, borderRadius: 0, paddingHorizontal: 12, paddingVertical: 8, fontSize: 15 },
+  addBtn: { borderRadius: 0, paddingHorizontal: 16, justifyContent: "center" },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
-  chip: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4 },
+  chip: { borderWidth: 1, borderRadius: 0, paddingHorizontal: 8, paddingVertical: 4 },
   row: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 10, gap: 8 },
   result: { borderTopWidth: StyleSheet.hairlineWidth, paddingVertical: 8, gap: 2 },
 });

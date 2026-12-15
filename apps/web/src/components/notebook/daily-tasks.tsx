@@ -8,8 +8,7 @@ import {
   getRecurringTasks,
   updateRecurringTask,
   type RecurringTask,
-  type TaskPriority,
-} from "@notebook/shared";
+  type TaskPriority, errorMessage } from "@notebook/shared";
 import { InlineMarkdown } from "@/components/markdown";
 import { supabase } from "@/lib/supabase";
 import { SelectBar, SelectBox, useSelection, type Selection } from "@/components/select-bar";
@@ -58,7 +57,7 @@ export function DailyTasks({ onChanged }: { onChanged?: () => void }) {
   const [priority, setPriority] = useState<TaskPriority>("normal");
   const [error, setError] = useState("");
 
-  const load = () => getRecurringTasks(supabase).then(setItems, (e: Error) => setError(e.message));
+  const load = () => getRecurringTasks(supabase).then(setItems, (e: Error) => setError(errorMessage(e)));
   useEffect(() => {
     void load();
   }, []);
@@ -70,7 +69,7 @@ export function DailyTasks({ onChanged }: { onChanged?: () => void }) {
       await load();
       onChanged?.();
     } catch (e) {
-      setError((e as Error).message);
+      setError(errorMessage(e));
     }
   };
 

@@ -2,6 +2,10 @@ import { useState, type ReactNode } from "react";
 import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Share, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Pressable } from "@/components/ui/pressable";
 import { IncomeReminder } from "@/components/income-reminder";
+import { InvestReminder } from "@/components/invest-reminder";
+import { usePastEdit } from "@/components/past-edit";
+import { OverviewStrip } from "@/components/overview-strip";
+import { NotificationBell } from "@/components/notification-bell";
 import { YesterdayCard } from "@/components/yesterday-card";
 import { useLocalSearchParams } from "expo-router";
 import * as Clipboard from "expo-clipboard";
@@ -43,6 +47,7 @@ function Notebook({ initialDate }: { initialDate?: string }) {
 
   const isToday = date === today;
   const isPast = date < today;
+  const pastEdit = usePastEdit();
   const active = day?.tasks.filter((t) => t.status !== "dropped") ?? [];
   const done = active.filter((t) => t.status === "done").length;
 
@@ -56,7 +61,7 @@ function Notebook({ initialDate }: { initialDate?: string }) {
               {formatDayVN(date)}
             </Text>
             <Text style={{ color: c.subtle, fontSize: 12 }}>
-              {isToday ? "Today" : isPast ? "Past · read only · tap for today" : "Upcoming · tap for today"}
+              {isToday ? "Today" : isPast ? (pastEdit ? "Past · editing unlocked · tap for today" : "Past · read only · tap for today") : "Upcoming · tap for today"}
               {active.length > 0 ? ` · ${done}/${active.length} done` : ""}
             </Text>
           </Pressable>
@@ -78,6 +83,7 @@ function Notebook({ initialDate }: { initialDate?: string }) {
               <Text style={{ color: c.text, fontSize: 16 }}>⇪</Text>
             </Pressable>
           )}
+          <NotificationBell c={c} onOpenDate={setDate} />
           <Pressable
             onPress={() => setDailyOpen((o) => !o)}
             hitSlop={8}
@@ -101,7 +107,9 @@ function Notebook({ initialDate }: { initialDate?: string }) {
           refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} />}
         >
           {isToday && <YesterdayCard c={c} onOpen={setDate} />}
+          {isToday && <OverviewStrip c={c} />}
           {isToday && <IncomeReminder />}
+          {isToday && <InvestReminder />}
           <TaskSearch c={c} onPick={setDate} />
 
           {dailyOpen && (
@@ -121,7 +129,7 @@ function Notebook({ initialDate }: { initialDate?: string }) {
 
           {active.length > 0 && (
             <View style={[styles.progress, { backgroundColor: c.muted }]}>
-              <View style={{ width: `${(done / active.length) * 100}%`, height: "100%", backgroundColor: c.primary, borderRadius: 99 }} />
+              <View style={{ width: `${(done / active.length) * 100}%`, height: "100%", backgroundColor: c.primary, borderRadius: 0 }} />
             </View>
           )}
 
@@ -131,16 +139,16 @@ function Notebook({ initialDate }: { initialDate?: string }) {
           {day && (
             <>
               <Section title="TODO" c={c}>
-                <TaskSection tasks={day.tasks} editable={!isPast} api={api} c={c} />
+                <TaskSection tasks={day.tasks} editable={!isPast || pastEdit} api={api} c={c} />
               </Section>
               {date <= today && (
                 <Section title="LOG" c={c}>
-                  <EntrySection entries={day.entries} editable={isToday} api={api} c={c} />
+                  <EntrySection entries={day.entries} editable={isToday || (isPast && pastEdit)} api={api} c={c} />
                 </Section>
               )}
               {date <= today && (
                 <Section title="REVIEW" c={c}>
-                  <ReviewSection key={`${date}:${day.log?.updated_at ?? ""}`} log={day.log} editable={isToday} api={api} c={c} />
+                  <ReviewSection key={`${date}:${day.log?.updated_at ?? ""}`} log={day.log} editable={isToday || (isPast && pastEdit)} api={api} c={c} />
                 </Section>
               )}
             </>
@@ -177,10 +185,10 @@ function NavButton({ c, label, onPress }: { c: Colors; label: string; onPress: (
 const styles = StyleSheet.create({
   header: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth },
   date: { fontSize: 18, fontWeight: "700" },
-  nav: { width: 38, height: 38, borderRadius: 10, borderWidth: 1, alignItems: "center", justifyContent: "center" },
+  nav: { width: 38, height: 38, borderRadius: 0, borderWidth: 1, alignItems: "center", justifyContent: "center" },
   status: { textAlign: "center", fontSize: 12, fontWeight: "600", paddingVertical: 6 },
   content: { padding: 16, gap: 16, paddingBottom: 40 },
-  progress: { height: 6, borderRadius: 99, overflow: "hidden" },
-  section: { borderWidth: 1, borderRadius: 16, padding: 14, gap: 10 },
+  progress: { height: 6, borderRadius: 0, overflow: "hidden" },
+  section: { borderWidth: 1, borderRadius: 0, padding: 14, gap: 10 },
   sectionTitle: { fontSize: 12, fontWeight: "700", textTransform: "uppercase", letterSpacing: 0.8 },
 });

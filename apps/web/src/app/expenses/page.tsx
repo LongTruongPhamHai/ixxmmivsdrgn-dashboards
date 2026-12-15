@@ -36,8 +36,7 @@ import {
   type Budget,
   type MoneyCategory,
   type MoneyKind,
-  type Transaction,
-} from "@notebook/shared";
+  type Transaction, errorMessage } from "@notebook/shared";
 import { AppShell } from "@/components/app-shell";
 import { SelectBar, SelectBox, useSelection } from "@/components/select-bar";
 import { IncomeReminder } from "@/components/income-reminder";
@@ -62,7 +61,7 @@ function ExpensesView() {
   const [showSettings, setShowSettings] = useState(false);
   const [error, setError] = useState("");
 
-  const fail = (e: unknown) => setError(e instanceof Error ? e.message : String(e));
+  const fail = (e: unknown) => setError(errorMessage(e));
 
   const loadMeta = useCallback(() => {
     Promise.all([getMoneyCategories(supabase), getBudgets(supabase)]).then(([c, b]) => (setCats(c), setBudgets(b)), fail);
@@ -137,7 +136,7 @@ function ExpensesView() {
 
       {showSettings && <Settings cats={cats} budgets={budgets} onChange={loadMeta} onError={fail} />}
 
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-3">
         <Stat label="Income" value={formatVND(ts.income)} tone="text-emerald-600 dark:text-emerald-400" />
         <Stat label="Spent" value={formatVND(ts.expense)} tone="text-rose-600 dark:text-rose-400" />
         <Stat label="Left" value={formatVND(ts.balance)} tone={ts.balance < 0 ? "text-rose-600 dark:text-rose-400" : ""} />
@@ -167,7 +166,7 @@ function ExpensesView() {
       />
 
       <section className="overflow-x-auto rounded-2xl border border-border bg-card p-4 sm:p-5">
-        <table className="w-full text-sm">
+        <div className="overflow-x-auto"><table className="w-full text-sm">
           <thead>
             <tr className="text-left text-xs font-bold uppercase tracking-wider text-muted-foreground">
               <th className="pb-2">{monthLabel(month)}</th>
@@ -192,7 +191,7 @@ function ExpensesView() {
               <td className="py-2 text-right tabular-nums">{formatVND(ts.expense)}</td>
             </tr>
           </tbody>
-        </table>
+        </table></div>
       </section>
 
       <div className="grid gap-6">

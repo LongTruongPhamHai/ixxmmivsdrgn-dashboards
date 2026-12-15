@@ -27,7 +27,7 @@ export function YesterdayCard({ c, onOpen }: { c: Colors; onOpen: (date: string)
   const h = { color: c.subtle, fontSize: 11, fontWeight: "700" as const, marginTop: 8 };
 
   return (
-    <View style={{ borderWidth: 1, borderColor: SKY + "66", backgroundColor: SKY + "12", borderRadius: 14, padding: 12, gap: 4 }}>
+    <View style={{ borderWidth: 1, borderColor: SKY + "66", backgroundColor: SKY + "12", borderRadius: 0, padding: 12, gap: 4 }}>
       <View style={{ flexDirection: "row", alignItems: "center" }}>
         <View style={{ flex: 1 }}>
           <Text style={{ color: SKY, fontSize: 12, fontWeight: "800" }}>YESTERDAY IN REVIEW</Text>
@@ -43,7 +43,7 @@ export function YesterdayCard({ c, onOpen }: { c: Colors; onOpen: (date: string)
           <Text style={{ color: c.text, fontWeight: "700", marginTop: 6 }}>
             {s.done}/{s.total} tasks done · {pct}%
           </Text>
-          <View style={{ height: 6, borderRadius: 3, backgroundColor: c.muted, overflow: "hidden" }}>
+          <View style={{ height: 6, borderRadius: 0, backgroundColor: c.muted, overflow: "hidden" }}>
             <View style={{ height: 6, width: `${pct}%`, backgroundColor: SKY }} />
           </View>
         </>
@@ -90,7 +90,7 @@ function Btn({ c, label, onPress, primary }: { c: Colors; label: string; onPress
   return (
     <Pressable
       onPress={onPress}
-      style={{ borderWidth: 1, borderColor: primary ? c.primary : c.border, backgroundColor: primary ? c.primary : "transparent", borderRadius: 10, paddingHorizontal: 12, paddingVertical: 7 }}
+      style={{ borderWidth: 1, borderColor: primary ? c.primary : c.border, backgroundColor: primary ? c.primary : "transparent", borderRadius: 0, paddingHorizontal: 12, paddingVertical: 7 }}
     >
       <Text style={{ color: primary ? "#fff" : c.text, fontSize: 13, fontWeight: "700" }}>{label}</Text>
     </Pressable>

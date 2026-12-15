@@ -60,5 +60,5 @@ export function MdToolbar({ onFormat, c }: { onFormat: (f: MdFormat) => void; c:
 }
 
 const styles = StyleSheet.create({
-  btn: { minWidth: 34, height: 30, paddingHorizontal: 8, borderWidth: 1, borderRadius: 8, alignItems: "center", justifyContent: "center" },
+  btn: { minWidth: 34, height: 30, paddingHorizontal: 8, borderWidth: 1, borderRadius: 0, alignItems: "center", justifyContent: "center" },
 });

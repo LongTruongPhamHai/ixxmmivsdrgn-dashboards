@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { formatVND, getMoneySummary, type MoneyStats } from "@notebook/shared";
+import { formatVND, getMoneySummary, type MoneyStats, errorMessage } from "@notebook/shared";
 import { supabase } from "@/lib/supabase";
 
 /** Tổng thu chi trong khoảng ngày của trang Summary. */
@@ -10,7 +10,7 @@ export function MoneySummary({ from, to }: { from: string; to: string }) {
   const [s, setS] = useState<MoneyStats | null>(null);
   const [error, setError] = useState("");
   useEffect(() => {
-    getMoneySummary(supabase, from, to).then(setS, (e: Error) => setError(e.message));
+    getMoneySummary(supabase, from, to).then(setS, (e: Error) => setError(errorMessage(e)));
   }, [from, to]);
 
   const top = s?.byCategory.filter((x) => x.total > 0).slice(0, 5) ?? [];
@@ -23,7 +23,7 @@ export function MoneySummary({ from, to }: { from: string; to: string }) {
       {error && <p className="text-sm text-destructive">{error}</p>}
       {s && (
         <>
-          <div className="grid grid-cols-3 gap-3 text-sm">
+          <div className="grid grid-cols-1 gap-3 text-sm min-[400px]:grid-cols-3">
             <div><p className="text-xs text-muted-foreground">Income</p><p className="font-bold tabular-nums text-emerald-600 dark:text-emerald-400">{formatVND(s.income)}</p></div>
             <div><p className="text-xs text-muted-foreground">Spent</p><p className="font-bold tabular-nums text-rose-600 dark:text-rose-400">{formatVND(s.expense)}</p></div>
             <div><p className="text-xs text-muted-foreground">Balance</p><p className="font-bold tabular-nums">{formatVND(s.balance)}</p></div>

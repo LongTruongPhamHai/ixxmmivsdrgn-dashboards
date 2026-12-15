@@ -135,7 +135,7 @@ export function Markdown({ text, className = "space-y-1.5" }: { text: string; cl
       const [head, ...rows] = b.rows;
       out.push(
         <div key={i} className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
+          <div className="overflow-x-auto"><table className="w-full text-left text-sm">
             <thead>
               <tr className="border-b border-border text-xs text-muted-foreground">
                 {head.map((h, j) => (
@@ -156,7 +156,7 @@ export function Markdown({ text, className = "space-y-1.5" }: { text: string; cl
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         </div>,
       );
     }

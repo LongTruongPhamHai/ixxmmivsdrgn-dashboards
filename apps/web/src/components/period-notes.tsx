@@ -11,8 +11,7 @@ import {
   savePeriodNote,
   type PeriodKind,
   type PeriodNote,
-  type PeriodNoteInput,
-} from "@notebook/shared";
+  type PeriodNoteInput, errorMessage } from "@notebook/shared";
 import { Markdown } from "@/components/markdown";
 import { MdToolbar, handleMdKeys } from "@/components/md-toolbar";
 import { supabase } from "@/lib/supabase";
@@ -29,7 +28,7 @@ export function PeriodNotes() {
   const [editing, setEditing] = useState<{ id: string | null; draft: PeriodNoteInput } | null>(null);
   const [error, setError] = useState("");
 
-  const load = () => getPeriodNotes(supabase).then(setNotes, (e: Error) => setError(e.message));
+  const load = () => getPeriodNotes(supabase).then(setNotes, (e: Error) => setError(errorMessage(e)));
   useEffect(() => {
     void load();
   }, []);
@@ -44,7 +43,7 @@ export function PeriodNotes() {
       setOpen(saved.id);
       await load();
     } catch (e) {
-      setError((e as Error).message);
+      setError(errorMessage(e));
     }
   };
 
@@ -54,7 +53,7 @@ export function PeriodNotes() {
       await deletePeriodNote(supabase, n.id);
       await load();
     } catch (e) {
-      setError((e as Error).message);
+      setError(errorMessage(e));
     }
   };
 
@@ -63,7 +62,7 @@ export function PeriodNotes() {
     try {
       await Promise.all(ids.map((id) => deletePeriodNote(supabase, id)));
     } catch (e) {
-      setError((e as Error).message);
+      setError(errorMessage(e));
     }
     await load();
   };

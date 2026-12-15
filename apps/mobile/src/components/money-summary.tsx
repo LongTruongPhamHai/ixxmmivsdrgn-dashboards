@@ -35,7 +35,7 @@ export function MoneySummary({ c, from, to }: { c: Colors; from: string; to: str
                 <Text style={{ color: c.text }}>{formatVND(total)}</Text>
               </View>
               <View style={[styles.bar, { backgroundColor: c.muted }]}>
-                <View style={{ width: `${(total / top[0].total) * 100}%`, height: "100%", backgroundColor: c.primary, borderRadius: 3 }} />
+                <View style={{ width: `${(total / top[0].total) * 100}%`, height: "100%", backgroundColor: c.primary, borderRadius: 0 }} />
               </View>
             </View>
           ))}
@@ -56,8 +56,8 @@ function Cell({ c, label, value, color }: { c: Colors; label: string; value: str
 }
 
 const styles = StyleSheet.create({
-  card: { borderWidth: 1, borderRadius: 16, padding: 14, gap: 10 },
+  card: { borderWidth: 1, borderRadius: 0, padding: 14, gap: 10 },
   title: { fontSize: 12, fontWeight: "700", textTransform: "uppercase", letterSpacing: 0.8 },
   row: { flexDirection: "row", alignItems: "center", gap: 8 },
-  bar: { height: 6, borderRadius: 3, overflow: "hidden" },
+  bar: { height: 6, borderRadius: 0, overflow: "hidden" },
 });

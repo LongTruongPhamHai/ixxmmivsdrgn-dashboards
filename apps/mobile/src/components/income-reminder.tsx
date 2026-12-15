@@ -19,7 +19,7 @@ export function IncomeReminder({ link = true }: { link?: boolean }) {
     <Pressable
       disabled={!link}
       onPress={() => router.navigate("/expenses" as Href)}
-      style={{ borderWidth: 1, borderColor: "#10b98155", backgroundColor: "#10b9811a", borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10 }}
+      style={{ borderWidth: 1, borderColor: "#10b98155", backgroundColor: "#10b9811a", borderRadius: 0, paddingHorizontal: 12, paddingVertical: 10 }}
     >
       <Text style={{ color: "#059669", fontSize: 14 }}>
         🔔 Payday: log your {due.map((c) => `${c.icon} ${c.name} (day ${paydayLabel(c)})`).join(", ")} for this month{link ? " →" : ""}
