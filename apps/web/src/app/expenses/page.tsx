@@ -196,7 +196,7 @@ function ExpensesView() {
         </table></div>
       </section>
 
-      <div className="grid gap-6">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
         <section className="space-y-4 rounded-2xl border border-border bg-card p-4 sm:p-5">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="flex-1 text-sm font-bold uppercase tracking-wider text-muted-foreground">Transactions</h2>
