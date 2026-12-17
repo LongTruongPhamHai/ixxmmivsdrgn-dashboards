@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { X } from "lucide-react";
-import { addDays, dayStats, formatDayVN, todayVN } from "@notebook/shared";
-import { useDay } from "@/lib/use-day";
+import { addDays, dayStats, formatDayVN, getDay, getToday, todayVN, type DayView } from "@notebook/shared";
+import { supabase } from "@/lib/supabase";
 import { DayExport } from "./day-export";
 
 const KEY = "yesterday-card-seen";
@@ -12,7 +12,20 @@ const KEY = "yesterday-card-seen";
 export function YesterdayCard({ onOpen }: { onOpen: (date: string) => void }) {
   const yesterday = addDays(todayVN(), -1);
   const [hidden, setHidden] = useState(() => typeof window !== "undefined" && localStorage.getItem(KEY) === yesterday);
-  const { day } = useDay(yesterday);
+  const [day, setDay] = useState<DayView | null>(null);
+  useEffect(() => {
+    let live = true;
+    // Chạy get_today trước (dời task chưa xong sang hôm nay) rồi mới đọc hôm qua,
+    // không thì có thể đọc trước khi task được dời và đếm sai.
+    getToday(supabase)
+      .catch(() => null)
+      .then(() => getDay(supabase, yesterday))
+      .then((d) => live && setDay(d))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [yesterday]);
   if (hidden || !day) return null;
   const s = dayStats(day);
   if (s.empty) return null;

@@ -4,8 +4,8 @@ import type { DateString, Review, TaskPatch } from "@notebook/shared";
 import { useAuth } from "./auth";
 import { dayKey, fetchDay, type MutationName, type MutationVars } from "./query";
 
-export function useDayQuery(date: DateString) {
-  return useQuery({ queryKey: dayKey(date), queryFn: () => fetchDay(date) });
+export function useDayQuery(date: DateString, enabled = true) {
+  return useQuery({ queryKey: dayKey(date), queryFn: () => fetchDay(date), enabled });
 }
 
 function useNamed<K extends MutationName>(name: K) {

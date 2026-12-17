@@ -15,7 +15,10 @@ const SKY = "#0ea5e9";
 export function YesterdayCard({ c, onOpen }: { c: Colors; onOpen: (date: string) => void }) {
   const yesterday = addDays(todayVN(), -1);
   const [hidden, setHidden] = useState(() => globalThis.localStorage?.getItem(KEY) === yesterday);
-  const { data: day } = useDayQuery(yesterday);
+  // Đợi hôm nay tải xong (get_today dời task sang hôm nay) rồi mới đọc hôm qua,
+  // không thì có thể đọc trước khi task được dời và đếm sai.
+  const { isSuccess: todayReady } = useDayQuery(todayVN());
+  const { data: day } = useDayQuery(yesterday, todayReady);
   if (hidden || !day) return null;
   const s = dayStats(day);
   if (s.empty) return null;
